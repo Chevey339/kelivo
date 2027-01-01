@@ -6550,7 +6550,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopSettingsFontsTitle => 'Fonts';
 
   @override
-  String get linuxHideTitleBarTitle => 'Hide system title bar';
+  String get linuxTitleBarTitle => 'Title bar';
+
+  @override
+  String get linuxTitleBarSystem => 'System';
+
+  @override
+  String get linuxTitleBarAppDrawn => 'App-drawn';
+
+  @override
+  String get linuxTitleBarHidden => 'Hidden';
 
   @override
   String get macosDockIconFollowsAppearance =>
@@ -6578,11 +6587,11 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not change the window’s always-on-top state.';
 
   @override
-  String get linuxHideTitleBarDescription =>
-      'Also hides window buttons. Use your window manager to move, resize, and close the window.';
+  String get linuxTitleBarDescription =>
+      'Choose how the window title bar is shown on Linux. System uses the native title bar; App-drawn hides it and draws Kelivo\'s own title bar and window buttons; Hidden hides both.';
 
   @override
-  String get linuxHideTitleBarError =>
+  String get linuxTitleBarError =>
       'Unable to change the title bar. Please try again.';
 
   @override

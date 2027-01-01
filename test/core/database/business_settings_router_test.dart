@@ -56,6 +56,10 @@ void main() {
           BusinessKeyDisposition.localOnly,
         );
         expect(
+          BusinessKeyRegistry.classify('linux_title_bar_mode_v1'),
+          BusinessKeyDisposition.localOnly,
+        );
+        expect(
           BusinessKeyRegistry.classify(
             BusinessKeyRegistry.macosDockIconFollowsAppearanceKey,
           ),

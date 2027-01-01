@@ -828,16 +828,21 @@ Future<void> _initDesktopWindow() async {
       await windowManager.ensureInitialized();
       await windowManager.setTitleBarStyle(TitleBarStyle.hidden);
     }
-    final linuxHideTitleBar =
-        LinuxWindowService.isSupported &&
-        ((await SharedPreferences.getInstance()).getBool(
+    final localPreferences = await SharedPreferences.getInstance();
+    final linuxTitleBarMode = LinuxWindowService.isSupported
+        ? LinuxWindowService.resolveTitleBarMode(
+            storedMode: localPreferences.getString(
+              LinuxWindowService.titleBarModeKey,
+            ),
+            legacyHidden: localPreferences.getBool(
               LinuxWindowService.hideTitleBarKey,
-            ) ??
-            false);
+            ),
+          )
+        : LinuxTitleBarMode.system;
     // Initialize and show desktop window with persisted size/position
     await DesktopWindowController.instance.initializeAndShow(
       title: 'Kelivo',
-      linuxHideTitleBar: linuxHideTitleBar,
+      linuxTitleBarMode: linuxTitleBarMode,
       show: !DesktopStartupService.deferWindow,
     );
   } catch (_) {

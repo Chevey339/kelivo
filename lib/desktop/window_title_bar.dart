@@ -5,7 +5,7 @@ import '../features/chat/widgets/frosted/chat_frosted_backdrop.dart';
 import 'widgets/desktop_pane_surface.dart';
 import 'widgets/window_pin_button.dart';
 
-/// A custom Windows title bar implemented in Flutter.
+/// A custom desktop title bar implemented in Flutter.
 ///
 /// - Provides a drag area for moving the window
 /// - Renders minimize / maximize / restore / close buttons

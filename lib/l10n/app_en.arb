@@ -3721,7 +3721,10 @@
   "displaySettingsPageThemeSettingsTitle": "Theme Settings",
   "displaySettingsPageThemeColorTitle": "Theme Color",
   "desktopSettingsFontsTitle": "Fonts",
-  "linuxHideTitleBarTitle": "Hide system title bar",
+  "linuxTitleBarTitle": "Title bar",
+  "linuxTitleBarSystem": "System",
+  "linuxTitleBarAppDrawn": "App-drawn",
+  "linuxTitleBarHidden": "Hidden",
   "macosDockIconFollowsAppearance": "Match Dock icon to system appearance",
   "@macosDockIconFollowsAppearance": {
     "description": "Label for an opt-in switch in macOS display settings that changes the Kelivo app icon in the Dock with the system's light or dark appearance."
@@ -3750,8 +3753,8 @@
   "@desktopWindowPinError": {
     "description": "Error notification shown when the system fails to apply a user's request to pin or unpin the desktop window."
   },
-  "linuxHideTitleBarDescription": "Also hides window buttons. Use your window manager to move, resize, and close the window.",
-  "linuxHideTitleBarError": "Unable to change the title bar. Please try again.",
+  "linuxTitleBarDescription": "Choose how the window title bar is shown on Linux. System uses the native title bar; App-drawn hides it and draws Kelivo's own title bar and window buttons; Hidden hides both.",
+  "linuxTitleBarError": "Unable to change the title bar. Please try again.",
   "displaySettingsPageTrayTitle": "System Tray",
   "displaySettingsPageTrayShowTrayTitle": "Show tray icon",
   "displaySettingsPageTrayMinimizeOnCloseTitle": "Minimize to tray on close",
@@ -15148,14 +15151,23 @@
   "@desktopSettingsFontsTitle": {
     "description": "Card title grouping desktop font settings such as app and code fonts."
   },
-  "@linuxHideTitleBarTitle": {
-    "description": "Linux-only toggle label to hide the system title bar."
+  "@linuxTitleBarTitle": {
+    "description": "Linux-only label for the title bar mode dropdown in display settings."
   },
-  "@linuxHideTitleBarDescription": {
-    "description": "Tip under the Linux title-bar toggle warning that window buttons are also hidden and the window manager must be used."
+  "@linuxTitleBarSystem": {
+    "description": "Option in the Linux title bar mode dropdown that uses the native system title bar."
   },
-  "@linuxHideTitleBarError": {
-    "description": "Error snackbar shown when changing the Linux title bar fails."
+  "@linuxTitleBarAppDrawn": {
+    "description": "Option in the Linux title bar mode dropdown that hides the native title bar and shows Kelivo's drawn title bar and window controls."
+  },
+  "@linuxTitleBarHidden": {
+    "description": "Option in the Linux title bar mode dropdown that hides both the native and app-drawn title bars."
+  },
+  "@linuxTitleBarDescription": {
+    "description": "Tooltip for the Linux title bar mode dropdown, explaining the System, App-drawn, and Hidden choices."
+  },
+  "@linuxTitleBarError": {
+    "description": "Error snackbar shown when changing the Linux title bar mode fails."
   },
   "@displaySettingsPageTrayTitle": {
     "description": "Card title grouping system tray settings."

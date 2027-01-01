@@ -11707,11 +11707,29 @@ abstract class AppLocalizations {
   /// **'Fonts'**
   String get desktopSettingsFontsTitle;
 
-  /// Linux-only toggle label to hide the system title bar.
+  /// Linux-only label for the title bar mode dropdown in display settings.
   ///
   /// In en, this message translates to:
-  /// **'Hide system title bar'**
-  String get linuxHideTitleBarTitle;
+  /// **'Title bar'**
+  String get linuxTitleBarTitle;
+
+  /// Option in the Linux title bar mode dropdown that uses the native system title bar.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get linuxTitleBarSystem;
+
+  /// Option in the Linux title bar mode dropdown that hides the native title bar and shows Kelivo's drawn title bar and window controls.
+  ///
+  /// In en, this message translates to:
+  /// **'App-drawn'**
+  String get linuxTitleBarAppDrawn;
+
+  /// Option in the Linux title bar mode dropdown that hides both the native and app-drawn title bars.
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden'**
+  String get linuxTitleBarHidden;
 
   /// Label for an opt-in switch in macOS display settings that changes the Kelivo app icon in the Dock with the system's light or dark appearance.
   ///
@@ -11755,17 +11773,17 @@ abstract class AppLocalizations {
   /// **'Could not change the window’s always-on-top state.'**
   String get desktopWindowPinError;
 
-  /// Tip under the Linux title-bar toggle warning that window buttons are also hidden and the window manager must be used.
+  /// Tooltip for the Linux title bar mode dropdown, explaining the System, App-drawn, and Hidden choices.
   ///
   /// In en, this message translates to:
-  /// **'Also hides window buttons. Use your window manager to move, resize, and close the window.'**
-  String get linuxHideTitleBarDescription;
+  /// **'Choose how the window title bar is shown on Linux. System uses the native title bar; App-drawn hides it and draws Kelivo\'s own title bar and window buttons; Hidden hides both.'**
+  String get linuxTitleBarDescription;
 
-  /// Error snackbar shown when changing the Linux title bar fails.
+  /// Error snackbar shown when changing the Linux title bar mode fails.
   ///
   /// In en, this message translates to:
   /// **'Unable to change the title bar. Please try again.'**
-  String get linuxHideTitleBarError;
+  String get linuxTitleBarError;
 
   /// Card title grouping system tray settings.
   ///

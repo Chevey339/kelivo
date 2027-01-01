@@ -29,19 +29,57 @@ void main() {
     messenger.setMockMethodCallHandler(channel, null);
   });
 
-  for (final hidden in [null, true, false]) {
+  test('legacy hidden preference maps to Hidden; stored mode wins', () {
+    expect(
+      LinuxWindowService.resolveTitleBarMode(
+        storedMode: 'appDrawn',
+        legacyHidden: true,
+      ),
+      LinuxTitleBarMode.appDrawn,
+    );
+    expect(
+      LinuxWindowService.resolveTitleBarMode(
+        storedMode: 'unknown',
+        legacyHidden: true,
+      ),
+      LinuxTitleBarMode.hidden,
+    );
+    expect(
+      LinuxWindowService.resolveTitleBarMode(
+        storedMode: null,
+        legacyHidden: true,
+      ),
+      LinuxTitleBarMode.hidden,
+    );
+    expect(
+      LinuxWindowService.resolveTitleBarMode(
+        storedMode: 'system',
+        legacyHidden: true,
+      ),
+      LinuxTitleBarMode.system,
+    );
+    expect(
+      LinuxWindowService.resolveTitleBarMode(
+        storedMode: null,
+        legacyHidden: null,
+      ),
+      LinuxTitleBarMode.system,
+    );
+  });
+
+  for (final mode in [null, ...LinuxTitleBarMode.values]) {
     testWidgets(
-      'Linux applies the selected title bar before showing the window: $hidden',
+      'Linux applies the selected title bar before showing the window: $mode',
       (tester) async {
         final controller = DesktopWindowController.forTesting((_) {});
         addTearDown(() => windowManager.removeListener(controller));
 
-        if (hidden == null) {
+        if (mode == null) {
           await controller.initializeAndShow(title: 'Kelivo');
         } else {
           await controller.initializeAndShow(
             title: 'Kelivo',
-            linuxHideTitleBar: hidden,
+            linuxTitleBarMode: mode,
           );
         }
         await tester.pump();
@@ -51,7 +89,9 @@ void main() {
         );
         expect(
           titleCall.arguments['titleBarStyle'],
-          hidden == true ? 'hidden' : 'normal',
+          (mode == null || mode == LinuxTitleBarMode.system)
+              ? 'normal'
+              : 'hidden',
         );
         expect(
           calls.indexOf(titleCall),
@@ -63,34 +103,69 @@ void main() {
   }
 
   testWidgets(
-    'Linux hides, restores, and reloads its local title bar setting',
+    'Linux switches, persists, and reloads its local title bar mode',
     (tester) async {
       final preferences = createBusinessTestPreferences();
       final settings = SettingsProvider(preferences);
       addTearDown(settings.dispose);
       await settings.loaded;
-      expect(settings.linuxHideTitleBar, isFalse);
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.system);
 
-      await settings.setLinuxHideTitleBar(true);
-      expect(settings.linuxHideTitleBar, isTrue);
-      expect(settings.copyWith().linuxHideTitleBar, isTrue);
+      await settings.setLinuxTitleBarMode(LinuxTitleBarMode.appDrawn);
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.appDrawn);
+      expect(settings.copyWith().linuxTitleBarMode, LinuxTitleBarMode.appDrawn);
+      final local = await SharedPreferences.getInstance();
+      expect(
+        local.getString(LinuxWindowService.titleBarModeKey),
+        LinuxTitleBarMode.appDrawn.name,
+      );
+      expect(local.getBool(LinuxWindowService.hideTitleBarKey), isNull);
       final reloaded = SettingsProvider(preferences);
       addTearDown(reloaded.dispose);
       await reloaded.loaded;
-      expect(reloaded.linuxHideTitleBar, isTrue);
+      expect(reloaded.linuxTitleBarMode, LinuxTitleBarMode.appDrawn);
 
-      await reloaded.setLinuxHideTitleBar(false);
-      expect(reloaded.linuxHideTitleBar, isFalse);
-      final local = await SharedPreferences.getInstance();
-      expect(local.getBool(LinuxWindowService.hideTitleBarKey), isFalse);
-      expect(preferences.getBool(LinuxWindowService.hideTitleBarKey), isNull);
+      await reloaded.setLinuxTitleBarMode(LinuxTitleBarMode.hidden);
+      expect(reloaded.linuxTitleBarMode, LinuxTitleBarMode.hidden);
+      expect(
+        local.getString(LinuxWindowService.titleBarModeKey),
+        LinuxTitleBarMode.hidden.name,
+      );
+
+      await reloaded.setLinuxTitleBarMode(LinuxTitleBarMode.system);
+      expect(reloaded.linuxTitleBarMode, LinuxTitleBarMode.system);
+      expect(
+        local.getString(LinuxWindowService.titleBarModeKey),
+        LinuxTitleBarMode.system.name,
+      );
       expect(calls.map((call) => call.arguments['titleBarStyle']), [
+        'hidden',
         'hidden',
         'normal',
       ]);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
+
+  testWidgets('saving a mode removes the legacy hidden preference', (
+    tester,
+  ) async {
+    final preferences = createBusinessTestPreferences(
+      localInitial: {LinuxWindowService.hideTitleBarKey: true},
+    );
+    final settings = SettingsProvider(preferences);
+    addTearDown(settings.dispose);
+    await settings.loaded;
+    expect(settings.linuxTitleBarMode, LinuxTitleBarMode.hidden);
+
+    await settings.setLinuxTitleBarMode(LinuxTitleBarMode.appDrawn);
+    final local = await SharedPreferences.getInstance();
+    expect(
+      local.getString(LinuxWindowService.titleBarModeKey),
+      LinuxTitleBarMode.appDrawn.name,
+    );
+    expect(local.getBool(LinuxWindowService.hideTitleBarKey), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets(
     'native failure keeps the Linux setting and saved value unchanged',
@@ -103,11 +178,12 @@ void main() {
       });
 
       await expectLater(
-        settings.setLinuxHideTitleBar(true),
+        settings.setLinuxTitleBarMode(LinuxTitleBarMode.appDrawn),
         throwsA(isA<PlatformException>()),
       );
-      expect(settings.linuxHideTitleBar, isFalse);
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.system);
       final local = await SharedPreferences.getInstance();
+      expect(local.getString(LinuxWindowService.titleBarModeKey), isNull);
       expect(local.getBool(LinuxWindowService.hideTitleBarKey), isNull);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.linux),
@@ -118,19 +194,23 @@ void main() {
     (tester) async {
       final settings = SettingsProvider(
         createBusinessTestPreferences(
-          localInitial: {LinuxWindowService.hideTitleBarKey: true},
+          localInitial: {
+            LinuxWindowService.titleBarModeKey: 'hidden',
+            LinuxWindowService.hideTitleBarKey: true,
+          },
         ),
       );
       addTearDown(settings.dispose);
       await settings.loaded;
-      expect(settings.linuxHideTitleBar, isFalse);
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.system);
 
-      await LinuxWindowService.setTitleBarHidden(false);
-      await settings.setLinuxHideTitleBar(true);
+      await LinuxWindowService.setTitleBarMode(LinuxTitleBarMode.appDrawn);
+      await settings.setLinuxTitleBarMode(LinuxTitleBarMode.hidden);
 
       expect(calls, isEmpty);
-      expect(settings.linuxHideTitleBar, isFalse);
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.system);
       final local = await SharedPreferences.getInstance();
+      expect(local.getString(LinuxWindowService.titleBarModeKey), 'hidden');
       expect(local.getBool(LinuxWindowService.hideTitleBarKey), isTrue);
     },
     variant: TargetPlatformVariant(

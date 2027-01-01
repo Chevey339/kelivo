@@ -49,7 +49,7 @@ class _DisplaySettingsBody extends StatelessWidget {
                   ],
                   if (LinuxWindowService.isSupported) ...[
                     const _RowDivider(),
-                    const _LinuxHideTitleBarRow(),
+                    const _LinuxTitleBarRow(),
                   ],
                 ],
               ),
@@ -456,23 +456,35 @@ class _RowDivider extends StatelessWidget {
 }
 
 class _LabeledRow extends StatelessWidget {
-  const _LabeledRow({required this.label, required this.trailing});
+  const _LabeledRow({required this.label, required this.trailing, this.tip});
   final String label;
   final Widget trailing;
+  final String? tip;
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: DesktopLabeledControl(
-        label: Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: AppFontWeights.regular,
-            color: cs.onSurface.withValues(alpha: 0.9),
-            decoration: TextDecoration.none,
-          ),
+        label: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: AppFontWeights.regular,
+                  color: cs.onSurface.withValues(alpha: 0.9),
+                  decoration: TextDecoration.none,
+                ),
+              ),
+            ),
+            if (tip != null) ...[
+              const SizedBox(width: 6),
+              TipIcon(message: tip!),
+            ],
+          ],
         ),
         controlWidth: 400,
         control: FittedBox(
@@ -988,29 +1000,49 @@ class _WindowPinVisibilityRow extends StatelessWidget {
   }
 }
 
-class _LinuxHideTitleBarRow extends StatelessWidget {
-  const _LinuxHideTitleBarRow();
+class _LinuxTitleBarRow extends StatelessWidget {
+  const _LinuxTitleBarRow();
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final settings = context.watch<SettingsProvider>();
-    return _ToggleRow(
-      label: l10n.linuxHideTitleBarTitle,
-      tip: l10n.linuxHideTitleBarDescription,
-      value: settings.linuxHideTitleBar,
-      onChanged: (value) async {
-        try {
-          await settings.setLinuxHideTitleBar(value);
-        } catch (_) {
-          if (!context.mounted) return;
-          showAppSnackBar(
-            context,
-            message: l10n.linuxHideTitleBarError,
-            type: NotificationType.error,
-          );
-        }
-      },
+    final options = <DesktopSelectOption<LinuxTitleBarMode>>[
+      DesktopSelectOption(
+        value: LinuxTitleBarMode.system,
+        label: l10n.linuxTitleBarSystem,
+      ),
+      DesktopSelectOption(
+        value: LinuxTitleBarMode.appDrawn,
+        label: l10n.linuxTitleBarAppDrawn,
+      ),
+      DesktopSelectOption(
+        value: LinuxTitleBarMode.hidden,
+        label: l10n.linuxTitleBarHidden,
+      ),
+    ];
+    return _LabeledRow(
+      label: l10n.linuxTitleBarTitle,
+      tip: l10n.linuxTitleBarDescription,
+      trailing: DesktopSelectDropdown<LinuxTitleBarMode>(
+        value: settings.linuxTitleBarMode,
+        options: options,
+        minWidth: 168,
+        maxLabelWidth: 190,
+        semanticLabel: l10n.linuxTitleBarTitle,
+        onSelected: (mode) async {
+          try {
+            await settings.setLinuxTitleBarMode(mode);
+          } catch (_) {
+            if (!context.mounted) return;
+            showAppSnackBar(
+              context,
+              message: l10n.linuxTitleBarError,
+              type: NotificationType.error,
+            );
+          }
+        },
+      ),
     );
   }
 }

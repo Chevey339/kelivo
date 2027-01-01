@@ -6647,7 +6647,16 @@ class AppLocalizationsRu extends AppLocalizations {
   String get desktopSettingsFontsTitle => 'Шрифты';
 
   @override
-  String get linuxHideTitleBarTitle => 'Скрыть системный заголовок окна';
+  String get linuxTitleBarTitle => 'Заголовок окна';
+
+  @override
+  String get linuxTitleBarSystem => 'Системный';
+
+  @override
+  String get linuxTitleBarAppDrawn => 'Собственный';
+
+  @override
+  String get linuxTitleBarHidden => 'Скрытый';
 
   @override
   String get macosDockIconFollowsAppearance =>
@@ -6675,11 +6684,11 @@ class AppLocalizationsRu extends AppLocalizations {
       'Не удалось изменить режим «поверх всех окон» для окна.';
 
   @override
-  String get linuxHideTitleBarDescription =>
-      'Также скрывает кнопки окна. Используйте оконный менеджер для перемещения, изменения размера и закрытия окна.';
+  String get linuxTitleBarDescription =>
+      'Выберите способ отображения заголовка окна в Linux. Системный использует стандартный заголовок окна; Собственный скрывает его и рисует собственный заголовок и кнопки Kelivo; Скрытый скрывает оба заголовка.';
 
   @override
-  String get linuxHideTitleBarError =>
+  String get linuxTitleBarError =>
       'Не удалось изменить заголовок окна. Попробуйте ещё раз.';
 
   @override

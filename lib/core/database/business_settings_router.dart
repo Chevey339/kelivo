@@ -67,6 +67,7 @@ final class BusinessKeyRegistry {
     'window_physical_pos_y_v1',
     'window_maximized_v1',
     'linux_hide_title_bar_v1',
+    'linux_title_bar_mode_v1',
     macosDockIconFollowsAppearanceKey,
     desktopShowWindowPinButtonKey,
     'desktop_autostart_hidden_v1',

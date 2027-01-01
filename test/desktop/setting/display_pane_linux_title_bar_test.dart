@@ -1,6 +1,8 @@
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/services/linux_window_service.dart';
 import 'package:Kelivo/desktop/desktop_settings_page.dart';
+import 'package:Kelivo/desktop/widgets/desktop_labeled_control.dart';
+import 'package:Kelivo/desktop/widgets/desktop_select_dropdown.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
 import 'package:Kelivo/shared/widgets/ios_switch.dart';
 import 'package:flutter/foundation.dart';
@@ -16,7 +18,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
-    'title bar toggle is available only on Linux and applies both directions',
+    'title bar dropdown is available only on Linux and applies all choices',
     (tester) async {
       final settings = SettingsProvider(createBusinessTestPreferences());
       addTearDown(settings.dispose);
@@ -49,31 +51,67 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final label = find.text('Hide system title bar');
+      final label = find.text('Title bar');
       if (defaultTargetPlatform != TargetPlatform.linux) {
         expect(label, findsNothing);
+        expect(
+          find.byType(DesktopSelectDropdown<LinuxTitleBarMode>),
+          findsNothing,
+        );
         expect(titleStyles, isEmpty);
         return;
       }
       expect(label, findsOneWidget);
-      final toggle = find.descendant(
-        of: find.ancestor(of: label, matching: find.byType(Row)).first,
-        matching: find.byType(IosSwitch),
+      final row = find
+          .ancestor(of: label, matching: find.byType(DesktopLabeledControl))
+          .first;
+      final dropdown = find.descendant(
+        of: row,
+        matching: find.byType(DesktopSelectDropdown<LinuxTitleBarMode>),
       );
-      await tester.ensureVisible(toggle);
-      expect(tester.widget<IosSwitch>(toggle).value, isFalse);
-      await tester.tap(toggle);
+      expect(dropdown, findsOneWidget);
+      expect(
+        find.descendant(of: row, matching: find.byType(IosSwitch)),
+        findsNothing,
+      );
+      await tester.ensureVisible(dropdown);
       await tester.pumpAndSettle();
-      expect(tester.widget<IosSwitch>(toggle).value, isTrue);
-      expect(settings.linuxHideTitleBar, isTrue);
-      final local = await SharedPreferences.getInstance();
-      expect(local.getBool(LinuxWindowService.hideTitleBarKey), isTrue);
+      expect(
+        tester.widget<DesktopSelectDropdown<LinuxTitleBarMode>>(dropdown).value,
+        LinuxTitleBarMode.system,
+      );
 
-      await tester.tap(toggle);
+      await tester.tap(dropdown);
       await tester.pumpAndSettle();
-      expect(tester.widget<IosSwitch>(toggle).value, isFalse);
-      expect(local.getBool(LinuxWindowService.hideTitleBarKey), isFalse);
-      expect(titleStyles, ['hidden', 'normal']);
+      await tester.tap(find.text('App-drawn').last);
+      await tester.pumpAndSettle();
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.appDrawn);
+      final local = await SharedPreferences.getInstance();
+      expect(
+        local.getString(LinuxWindowService.titleBarModeKey),
+        LinuxTitleBarMode.appDrawn.name,
+      );
+
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hidden').last);
+      await tester.pumpAndSettle();
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.hidden);
+      expect(
+        local.getString(LinuxWindowService.titleBarModeKey),
+        LinuxTitleBarMode.hidden.name,
+      );
+
+      await tester.tap(dropdown);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('System').last);
+      await tester.pumpAndSettle();
+      expect(settings.linuxTitleBarMode, LinuxTitleBarMode.system);
+      expect(
+        local.getString(LinuxWindowService.titleBarModeKey),
+        LinuxTitleBarMode.system.name,
+      );
+      expect(titleStyles, ['hidden', 'hidden', 'normal']);
     },
     variant: TargetPlatformVariant.all(),
   );

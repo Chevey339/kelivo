@@ -1086,9 +1086,9 @@ class SettingsSearchIndex {
     }
     if (!kIsWeb && platform == TargetPlatform.linux) {
       add(
-        'linuxHideTitleBarTitle',
+        'linuxTitleBarTitle',
         SettingsSearchDestination.display,
-        (l) => l.linuxHideTitleBarTitle,
+        (l) => l.linuxTitleBarTitle,
       );
     }
     if (desktop) {

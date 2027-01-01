@@ -124,7 +124,7 @@ void main() {
         platform == TargetPlatform.iOS,
       );
       expect(
-        ids(platform).contains('linuxHideTitleBarTitle'),
+        ids(platform).contains('linuxTitleBarTitle'),
         platform == TargetPlatform.linux,
         reason: 'The title bar setting is Linux-only.',
       );
