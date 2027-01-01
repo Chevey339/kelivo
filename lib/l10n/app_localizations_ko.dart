@@ -19828,9 +19828,15 @@ class AppLocalizationsKo extends AppLocalizations {
   String get creationPaymentHint => '공급자 잔액과 이 API 키의 사용 한도를 확인하세요.';
 
   @override
+  String creationReceiveTimeoutHint(int minutes) {
+    return '$minutes분 동안 데이터를 받지 못했습니다. 공급자가 아직 요청을 처리 중일 수 있습니다. 중복 청구를 피하려면 재시도하기 전에 상태를 확인하세요.';
+  }
+
+  @override
   String creationFailureCategory(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'network': '네트워크 연결',
+      'receiveTimeout': '응답 시간 초과',
       'rateLimited': '요청 빈도 제한',
       'server': '공급자 오류',
       'rejected': '요청 거부됨',

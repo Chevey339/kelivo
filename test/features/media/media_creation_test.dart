@@ -3284,6 +3284,69 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (surface, chat, saved) in [
+    ('creation', false, 0),
+    ('chat', true, 0),
+    ('chat with saved layers', true, 2),
+  ]) {
+    testWidgets(
+      '$surface shows the receive timeout and billing warning before retry',
+      (tester) async {
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = const Size(360, 720);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        addTearDown(tester.view.resetPhysicalSize);
+        final media = await _pumpCreationGallery(
+          tester,
+          desktop: false,
+          count: saved,
+          chatMessageId: chat ? 'message' : null,
+        );
+        final status = saved > 0
+            ? GenerationStatus.partial
+            : GenerationStatus.failed;
+        final repo = media.runner.repository;
+        await tester.runAsync(() async {
+          await repo.updateBatch(
+            'batch',
+            GenerationBatchRowsCompanion(
+              status: Value(status),
+              errorJson: const Value(
+                '{"kind":"receiveTimeout","timeoutMinutes":10,"automaticRetry":false}',
+              ),
+            ),
+          );
+          await repo.watchBatches().firstWhere(
+            (rows) => rows.single.status == status,
+          );
+        });
+        await tester.pumpAndSettle();
+        if (!chat) {
+          await tester.tap(find.text('Mountain trip'));
+          await tester.pumpAndSettle();
+        }
+        expect(find.textContaining('Response timed out'), findsOneWidget);
+        final hint = find.textContaining('duplicate charges');
+        expect(tester.widget<Text>(hint).data, contains('10 minutes'));
+        expect(
+          tester.renderObject<RenderParagraph>(hint).didExceedMaxLines,
+          isFalse,
+        );
+        if (saved > 0) {
+          expect(find.byType(CreationFileImage), findsWidgets);
+          expect(find.text('Generate again').hitTestable(), findsOneWidget);
+        } else {
+          expect(find.text('Try again'), findsOneWidget);
+          await tester.ensureVisible(find.text('Request details'));
+          await tester.tap(find.text('Request details'));
+          await tester.pumpAndSettle();
+          expect(find.text('Manual retry'), findsOneWidget);
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   for (final status in [GenerationStatus.failed, GenerationStatus.succeeded]) {
     testWidgets(
       'short topic stays at the top after a tall placeholder becomes ${status.name}',

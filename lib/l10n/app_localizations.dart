@@ -35519,10 +35519,16 @@ abstract class AppLocalizations {
   /// **'Check the provider balance and the spending limit for this API key.'**
   String get creationPaymentHint;
 
-  /// Category on a failed Creation job and in its request log. Use paymentRequired for insufficient funds or a spending cap and unavailable for a missing model or API endpoint.
+  /// Shown on failed image and video generation cards, in chat and in request details. The client stopped waiting after {minutes} consecutive minutes without response data. The provider may still complete and bill the request.
   ///
   /// In en, this message translates to:
-  /// **'{kind, select, network{Network connection} rateLimited{Rate limit} server{Provider error} rejected{Request rejected} login{Sign-in required} unavailable{Model or endpoint unavailable} parameters{Invalid parameters} referenceTooLarge{Reference too large} download{Download failed} paymentRequired{Payment required} invalidResponse{Invalid response} other{Generation error}}'**
+  /// **'No data received for {minutes} minutes. The provider may still be processing your request. Check its status before retrying to avoid duplicate charges.'**
+  String creationReceiveTimeoutHint(int minutes);
+
+  /// Short label for the failure kind on a Creation job and in its request log. receiveTimeout means the client timed out waiting for response data after submitting a generation request. paymentRequired means insufficient funds or a spending cap and unavailable means a missing model or API endpoint.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, network{Network connection} receiveTimeout{Response timed out} rateLimited{Rate limit} server{Provider error} rejected{Request rejected} login{Sign-in required} unavailable{Model or endpoint unavailable} parameters{Invalid parameters} referenceTooLarge{Reference too large} download{Download failed} paymentRequired{Payment required} invalidResponse{Invalid response} other{Generation error}}'**
   String creationFailureCategory(String kind);
 
   /// Explanation on an interrupted generation card.

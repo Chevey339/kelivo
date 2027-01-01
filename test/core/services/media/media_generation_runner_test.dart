@@ -17,9 +17,13 @@ import 'package:Kelivo/core/utils/model_cost.dart' show ModelCost;
 import 'package:Kelivo/core/services/media/media_adapter_resolver.dart';
 import 'package:Kelivo/core/services/media/adapters/veo_video.dart';
 import 'package:Kelivo/core/services/media/media_request.dart';
+import 'package:Kelivo/core/services/network/dio_http_client.dart';
+import 'package:Kelivo/core/services/network/provider_http_exception.dart';
 import 'package:Kelivo/core/services/storage/storage_usage_service.dart';
 import 'package:Kelivo/utils/kelivo_file_uri.dart';
 import 'package:Kelivo/utils/sandbox_path_resolver.dart';
+import 'package:dio/dio.dart'
+    show CancelToken, DioException, DioExceptionType, RequestOptions;
 import 'package:drift/native.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
@@ -1216,6 +1220,108 @@ void main() {
         )).map((item) => item.ordinal),
         [2, 3],
       );
+    },
+  );
+
+  for (final (type, status) in [
+    (DioExceptionType.connectionTimeout, null),
+    (DioExceptionType.sendTimeout, null),
+    (DioExceptionType.receiveTimeout, null),
+    (DioExceptionType.receiveTimeout, 200),
+    (DioExceptionType.receiveTimeout, 504),
+  ]) {
+    test(
+      '${type.name} (HTTP $status) never repeats a generation POST',
+      () async {
+        var calls = 0;
+        final runner = MediaGenerationRunner(
+          repository: repository,
+          files: files,
+          delay: (_) async {},
+          clientFactory: (_, _) => MockClient.streaming((req, body) async {
+            await body.drain<void>();
+            calls++;
+            final error = DioException(
+              type: type,
+              requestOptions: RequestOptions(
+                receiveTimeout: const Duration(minutes: 10),
+              ),
+              message: 'private transport detail',
+            );
+            if (status == null) throw TransportClientException(error, req.url);
+            final cause = status == 200
+                ? error
+                : ProviderHttpException.bodyReadFailure(
+                    status,
+                    const {},
+                    error,
+                  );
+            return http.StreamedResponse(Stream.error(cause), status);
+          }),
+        );
+        addTearDown(runner.shutdown);
+        final ticket = await runner.enqueue(
+          provider: provider('image-timeout'),
+          request: request.copyWith(count: 1),
+        );
+        expect(await ticket.completed, GenerationStatus.failed);
+        expect(calls, 1);
+        final details = (await repository.batch(ticket.batchId))!.errorJson!;
+        expect(details, isNot(contains('private transport detail')));
+        final failure = jsonDecode(details);
+        expect(failure['automaticRetry'], isFalse);
+        expect(failure['response']?['status'], status);
+        final receive = type == DioExceptionType.receiveTimeout;
+        expect(failure['kind'], receive ? 'receiveTimeout' : 'network');
+        expect(failure['timeoutMinutes'], receive ? 10 : null);
+      },
+    );
+  }
+
+  test(
+    'failed polling stops local I/O without cancelling the provider task',
+    () async {
+      const id = 'doubao-seedance-1-0-pro';
+      final calls = <String>[];
+      late CancelToken local;
+      final runner = MediaGenerationRunner(
+        repository: repository,
+        files: files,
+        delay: (_) async {},
+        clientFactory: (_, token) {
+          local = token;
+          return MockClient((req) async {
+            calls.add(req.method);
+            if (req.method == 'POST') {
+              return http.Response('{"id":"pending"}', 200);
+            }
+            throw TimeoutException('Poll timed out');
+          });
+        },
+      );
+      addTearDown(runner.shutdown);
+      final ticket = await runner.enqueue(
+        provider: provider('relay').copyWith(
+          models: [id],
+          modelOverrides: const {
+            id: {
+              'media': {'protocol': 'arkVideo'},
+            },
+          },
+        ),
+        request: const MediaRequest(
+          modelId: id,
+          mode: MediaMode.video,
+          prompt: 'Lake',
+          durationSec: 5,
+          resolution: '720p',
+        ),
+      );
+      expect(await ticket.completed, GenerationStatus.failed);
+      await local.whenCancel.timeout(const Duration(seconds: 2));
+      expect(calls, ['POST', 'GET', 'GET', 'GET', 'GET']);
+      final details = (await repository.batch(ticket.batchId))!.errorJson!;
+      expect(jsonDecode(details)['kind'], 'network');
     },
   );
 

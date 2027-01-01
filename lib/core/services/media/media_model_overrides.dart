@@ -151,7 +151,6 @@ class MediaModelOverrides {
       protocolFrameRoles: base.protocolFrameRoles,
       fixedAspectRatio: base.fixedAspectRatio,
       configurableReferences: base.configurableReferences,
-      requestTimeout: base.requestTimeout,
       variableImageCount: base.variableImageCount,
       layerCounts: base.layerCounts,
       maxPerRequest: video

@@ -313,9 +313,20 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
     final desktop = PlatformUtils.isDesktopTarget;
     final ratio = _ratio(slot);
     final batch = slot.batch;
+    final partialTimeout =
+        batch != null &&
+            batch.status == GenerationStatus.partial &&
+            slot.item != null
+        ? creationReceiveTimeoutHint(l10n, creationRequestDetails(batch))
+        : null;
     final retryStatus = switch (batch?.status) {
       GenerationStatus.cancelled => l10n.creationChatCancelled,
-      GenerationStatus.partial when slot.item != null => l10n.creationPartial,
+      GenerationStatus.partial when slot.item != null =>
+        partialTimeout == null
+            ? l10n.creationPartial
+            : l10n.creationFailureCategory(
+                MediaFailureKind.receiveTimeout.name,
+              ),
       GenerationStatus.interrupted when slot.item != null =>
         l10n.creationInterrupted,
       _ => null,
@@ -385,7 +396,7 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
                   else if (batch != null &&
                       batch.messageId == widget.messageId &&
                       retryStatus != null &&
-                      media != null)
+                      media != null) ...[
                     Row(
                       children: [
                         Expanded(child: Text(retryStatus)),
@@ -397,6 +408,15 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
                         ),
                       ],
                     ),
+                    if (partialTimeout != null)
+                      Text(
+                        partialTimeout,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
                   Row(
                     key: const ValueKey('creation-image'),
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -501,7 +521,9 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
     }
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
-    final message = creationFailureMessage(l10n, creationRequestDetails(batch));
+    final details = creationRequestDetails(batch);
+    final timedOut = details['kind'] == MediaFailureKind.receiveTimeout.name;
+    final message = creationFailureMessage(l10n, details);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: Color.alphaBlend(
@@ -518,7 +540,11 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
           children: [
             Icon(Lucide.ImageOff, size: 22, color: cs.onSurfaceVariant),
             Text(
-              l10n.creationChatImageUnavailable,
+              timedOut
+                  ? l10n.creationFailureCategory(
+                      MediaFailureKind.receiveTimeout.name,
+                    )
+                  : l10n.creationChatImageUnavailable,
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: AppFontWeights.semibold,
@@ -531,8 +557,8 @@ class _ChatCreationImagesState extends State<ChatCreationImages> {
                   ? l10n.creationInterrupted
                   : l10n.creationFailed,
               textAlign: TextAlign.center,
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+              maxLines: timedOut ? null : 3,
+              overflow: timedOut ? TextOverflow.clip : TextOverflow.ellipsis,
               style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
             ),
             Wrap(

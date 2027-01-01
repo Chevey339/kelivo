@@ -20866,9 +20866,15 @@ class AppLocalizationsRu extends AppLocalizations {
       'Проверьте баланс провайдера и лимит расходов для этого API-ключа.';
 
   @override
+  String creationReceiveTimeoutHint(int minutes) {
+    return 'Данные не поступали $minutes мин. Возможно, провайдер всё ещё обрабатывает запрос. Проверьте его статус перед повторной попыткой, чтобы избежать двойного списания.';
+  }
+
+  @override
   String creationFailureCategory(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'network': 'Сетевое подключение',
+      'receiveTimeout': 'Тайм-аут ответа',
       'rateLimited': 'Ограничение частоты запросов',
       'server': 'Ошибка провайдера',
       'rejected': 'Запрос отклонён',

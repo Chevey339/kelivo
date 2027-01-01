@@ -19266,9 +19266,15 @@ class AppLocalizationsZh extends AppLocalizations {
   String get creationPaymentHint => '请检查供应商账户余额和当前 API 密钥的可用额度。';
 
   @override
+  String creationReceiveTimeoutHint(int minutes) {
+    return '已连续 $minutes 分钟未收到数据。服务端可能仍在处理，请先查看任务状态，避免重复计费。';
+  }
+
+  @override
   String creationFailureCategory(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'network': '网络连接',
+      'receiveTimeout': '等待响应超时',
       'rateLimited': '请求频率限制',
       'server': '供应商错误',
       'rejected': '请求被拒绝',
@@ -39770,9 +39776,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get creationPaymentHint => '请检查供应商账户余额和当前 API 密钥的可用额度。';
 
   @override
+  String creationReceiveTimeoutHint(int minutes) {
+    return '已连续 $minutes 分钟未收到数据。服务端可能仍在处理，请先查看任务状态，避免重复计费。';
+  }
+
+  @override
   String creationFailureCategory(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'network': '网络连接',
+      'receiveTimeout': '等待响应超时',
       'rateLimited': '请求频率限制',
       'server': '供应商错误',
       'rejected': '请求被拒绝',
@@ -60390,9 +60402,15 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get creationPaymentHint => '請檢查供應商帳戶餘額和目前 API 金鑰的可用額度。';
 
   @override
+  String creationReceiveTimeoutHint(int minutes) {
+    return '已連續 $minutes 分鐘未收到資料。服務端可能仍在處理，請先查看任務狀態，避免重複計費。';
+  }
+
+  @override
   String creationFailureCategory(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'network': '網路連線',
+      'receiveTimeout': '等待回應逾時',
       'rateLimited': '請求頻率限制',
       'server': '供應商錯誤',
       'rejected': '請求被拒絕',

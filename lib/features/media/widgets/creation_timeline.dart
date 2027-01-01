@@ -1203,10 +1203,22 @@ Map<String, Object?> creationRequestDetails(GenerationBatchRow batch) {
   return const {};
 }
 
+String? creationReceiveTimeoutHint(
+  AppLocalizations l10n,
+  Map<String, Object?> details,
+) {
+  final minutes = details['timeoutMinutes'];
+  return details['kind'] == MediaFailureKind.receiveTimeout.name &&
+          minutes is int
+      ? l10n.creationReceiveTimeoutHint(minutes)
+      : null;
+}
+
 String? creationFailureMessage(
   AppLocalizations l10n,
   Map<String, Object?> details,
 ) {
+  if (creationReceiveTimeoutHint(l10n, details) case final hint?) return hint;
   final message = details['message']?.toString();
   if (details['kind'] != MediaFailureKind.paymentRequired.name) return message;
   return [
@@ -1594,6 +1606,7 @@ class _BatchFailure extends StatelessWidget {
         batch.status == GenerationStatus.partial;
     final details = creationRequestDetails(batch);
     final kind = details['kind']?.toString();
+    final timedOut = kind == MediaFailureKind.receiveTimeout.name;
     final reason = danger
         ? creationFailureMessage(l10n, details) ?? l10n.creationNoRequestDetails
         : batch.status == GenerationStatus.cancelled
@@ -1647,8 +1660,10 @@ class _BatchFailure extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     reason,
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
+                    maxLines: timedOut ? null : 3,
+                    overflow: timedOut
+                        ? TextOverflow.clip
+                        : TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.5,

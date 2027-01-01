@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
 
-import 'package:dio/dio.dart' show CancelToken, DioException;
+import 'package:dio/dio.dart' show CancelToken, DioException, DioExceptionType;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -13,7 +13,9 @@ import '../../providers/settings_provider.dart';
 import '../api/chat_api_helpers.dart';
 import '../auth/provider_oauth_service.dart';
 import '../custom_request_merger.dart';
+import '../network/dio_http_client.dart' show TransportClientException;
 import '../network/media_http_log.dart';
+import '../network/provider_http_exception.dart';
 import '../network/request_logger.dart';
 import 'media_request.dart';
 import 'media_usage_meter.dart';
@@ -26,13 +28,32 @@ abstract interface class MediaAdapter {
   Stream<MediaEvent> generate(MediaContext context, MediaRequest request);
 }
 
-MediaFailure classifyMediaFailure(Object error) {
+MediaFailure classifyMediaFailure(Object error, {bool isSubmission = false}) {
   if (error is MediaFailure) return error;
   if (error is ProviderOAuthException) {
     return MediaFailure(
       MediaFailureKind.login,
       error.kind.name,
       statusCode: error.statusCode,
+    );
+  }
+  // The transport wraps errors before headers and while reading HTTP error bodies.
+  final cause = switch (error) {
+    TransportClientException(:final cause) => cause,
+    ProviderHttpException(:final bodyReadError) => bodyReadError,
+    _ => error,
+  };
+  if (isSubmission &&
+      cause is DioException &&
+      cause.type == DioExceptionType.receiveTimeout) {
+    return MediaFailure(
+      MediaFailureKind.receiveTimeout,
+      'Timed out waiting for the generation response',
+      statusCode: error is ProviderHttpException ? error.statusCode : null,
+      timeoutMinutes:
+          (cause.requestOptions.receiveTimeout ?? MediaRequest.timeout)
+              .inMinutes,
+      automaticRetry: false,
     );
   }
   if (error is http.ClientException ||

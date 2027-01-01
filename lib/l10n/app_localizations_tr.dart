@@ -20595,9 +20595,15 @@ class AppLocalizationsTr extends AppLocalizations {
       'Sağlayıcı bakiyesini ve bu API anahtarı için harcama limitini kontrol edin.';
 
   @override
+  String creationReceiveTimeoutHint(int minutes) {
+    return '$minutes dakika boyunca veri alınamadı. Sağlayıcı isteğinizi hâlâ işliyor olabilir. Yinelenen ücretlerden kaçınmak için yeniden denemeden önce durumunu kontrol edin.';
+  }
+
+  @override
   String creationFailureCategory(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'network': 'Ağ bağlantısı',
+      'receiveTimeout': 'Yanıt zaman aşımına uğradı',
       'rateLimited': 'İstek sınırı',
       'server': 'Sağlayıcı hatası',
       'rejected': 'İstek reddedildi',

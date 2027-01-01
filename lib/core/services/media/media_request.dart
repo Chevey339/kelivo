@@ -13,6 +13,9 @@ import 'media_reference.dart';
 export 'media_reference.dart';
 
 class MediaRequest {
+  /// Generation can take several minutes before the first response data.
+  static const timeout = Duration(minutes: 10);
+
   const MediaRequest({
     required this.modelId,
     required this.mode,
@@ -145,7 +148,6 @@ class MediaCapabilities {
     this.maxPerRequest = 1,
     this.variableImageCount = false,
     this.layerCounts = const [],
-    this.requestTimeout,
     this.customImageEndpoint = false,
     this.protocolFrameRoles,
     this.fixedAspectRatio = false,
@@ -204,7 +206,6 @@ class MediaCapabilities {
        maxPerRequest = base.maxPerRequest,
        variableImageCount = base.variableImageCount,
        layerCounts = base.layerCounts,
-       requestTimeout = base.requestTimeout,
        customImageEndpoint = base.customImageEndpoint,
        protocolFrameRoles = base.protocolFrameRoles,
        fixedAspectRatio = base.fixedAspectRatio,
@@ -254,7 +255,6 @@ class MediaCapabilities {
       layerCounts.isNotEmpty &&
       maxReferenceImages > 0 &&
       formats.contains('png');
-  final Duration? requestTimeout;
   // OpenAI-compatible relays can accept additional images, n, and optional
   // JSON parameters even when an unlisted model has conservative defaults.
   final bool customImageEndpoint;
@@ -552,6 +552,7 @@ class MediaTaskAccepted extends MediaEvent {
 
 enum MediaFailureKind {
   network,
+  receiveTimeout,
   rateLimited,
   server,
   rejected,
@@ -569,6 +570,7 @@ class MediaFailure implements Exception {
     this.kind,
     this.message, {
     this.retryAfter,
+    this.timeoutMinutes,
     this.statusCode,
     this.automaticRetry = true,
     this.logDetail,
@@ -577,6 +579,7 @@ class MediaFailure implements Exception {
   final MediaFailureKind kind;
   final String message;
   final Duration? retryAfter;
+  final int? timeoutMinutes;
   final int? statusCode;
   final bool automaticRetry;
   // Only for the optional network log, never persisted with the batch.
@@ -594,6 +597,7 @@ class MediaFailure implements Exception {
   Map<String, Object?> toJson() => {
     'kind': kind.name,
     'message': message,
+    if (timeoutMinutes != null) 'timeoutMinutes': timeoutMinutes,
     if (statusCode != null) 'statusCode': statusCode,
     if (!automaticRetry) 'automaticRetry': false,
   };

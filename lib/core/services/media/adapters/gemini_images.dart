@@ -63,8 +63,6 @@ class GeminiImagesAdapter implements MediaAdapter {
         if (imagen) ...['4:3', '3:4'],
         if (banana || flashImage) ...['1:4', '4:1', '1:8', '8:1'],
       ],
-      // High-resolution Nano Banana 3 responses can take several minutes.
-      requestTimeout: banana3 ? const Duration(minutes: 5) : null,
       maxPerRequest: imagen ? 4 : 1,
       variableImageCount: !imagen,
       layerCounts: banana3 ? const ['auto', '3', '4', '5', '6'] : const [],

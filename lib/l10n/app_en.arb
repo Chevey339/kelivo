@@ -26550,9 +26550,18 @@
   "@creationPaymentHint": {
     "description": "Actionable text below a Creation or chat image failure when the provider returns HTTP 402. The HTTP status and provider details remain in the request log."
   },
-  "creationFailureCategory": "{kind, select, network{Network connection} rateLimited{Rate limit} server{Provider error} rejected{Request rejected} login{Sign-in required} unavailable{Model or endpoint unavailable} parameters{Invalid parameters} referenceTooLarge{Reference too large} download{Download failed} paymentRequired{Payment required} invalidResponse{Invalid response} other{Generation error}}",
+  "creationReceiveTimeoutHint": "No data received for {minutes} minutes. The provider may still be processing your request. Check its status before retrying to avoid duplicate charges.",
+  "@creationReceiveTimeoutHint": {
+    "description": "Shown on failed image and video generation cards, in chat and in request details. The client stopped waiting after {minutes} consecutive minutes without response data. The provider may still complete and bill the request.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "creationFailureCategory": "{kind, select, network{Network connection} receiveTimeout{Response timed out} rateLimited{Rate limit} server{Provider error} rejected{Request rejected} login{Sign-in required} unavailable{Model or endpoint unavailable} parameters{Invalid parameters} referenceTooLarge{Reference too large} download{Download failed} paymentRequired{Payment required} invalidResponse{Invalid response} other{Generation error}}",
   "@creationFailureCategory": {
-    "description": "Category on a failed Creation job and in its request log. Use paymentRequired for insufficient funds or a spending cap and unavailable for a missing model or API endpoint.",
+    "description": "Short label for the failure kind on a Creation job and in its request log. receiveTimeout means the client timed out waiting for response data after submitting a generation request. paymentRequired means insufficient funds or a spending cap and unavailable means a missing model or API endpoint.",
     "placeholders": {
       "kind": {
         "type": "String"

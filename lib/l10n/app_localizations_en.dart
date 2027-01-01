@@ -20474,9 +20474,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Check the provider balance and the spending limit for this API key.';
 
   @override
+  String creationReceiveTimeoutHint(int minutes) {
+    return 'No data received for $minutes minutes. The provider may still be processing your request. Check its status before retrying to avoid duplicate charges.';
+  }
+
+  @override
   String creationFailureCategory(String kind) {
     String _temp0 = intl.Intl.selectLogic(kind, {
       'network': 'Network connection',
+      'receiveTimeout': 'Response timed out',
       'rateLimited': 'Rate limit',
       'server': 'Provider error',
       'rejected': 'Request rejected',
