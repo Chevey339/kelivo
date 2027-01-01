@@ -867,6 +867,96 @@ void main() {
     },
   );
 
+  testWidgets('a failed HEIF draft stays blocked with recovery guidance', (
+    tester,
+  ) async {
+    final (media, text, _, sent) = await open(tester);
+    final file = File('${dir.path}/broken.heic')
+      ..writeAsBytesSync([0, 1, 2, 3]);
+    media.enqueueImages([
+      file.path,
+    ], SettingsProvider.configFor(ImageUploadQuality.balanced));
+    await drain(
+      tester,
+      done: () => media.snapshotDraft(text.text).images.single.failed,
+    );
+    final saved = media.snapshotDraft(text.text).images.single;
+    expect(saved.failed, isTrue);
+    expect(media.hasUnreadyImages, isTrue);
+    expect(media.snapshotInput(text.text).imagePaths, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('chat-input-image-preview:0')));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('file picker to skip the editor'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    expect(sent.value, 0);
+    expect(file.readAsBytesSync(), [0, 1, 2, 3]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('ambiguous HEIF alpha keeps text and source blocked on send', (
+    tester,
+  ) async {
+    final (media, text, _, sent) = await open(tester);
+    final bytes = File(
+      'test/fixtures/images/grid-alpha.heic',
+    ).readAsBytesSync();
+    final type = String.fromCharCodes(bytes).indexOf('auxC') + 8;
+    bytes.fillRange(type, bytes.indexOf(0, type), 0);
+    final file = File('${dir.path}/empty-type.heic')..writeAsBytesSync(bytes);
+    media.enqueueImages(
+      [file.path],
+      SettingsProvider.configFor(
+        ImageUploadQuality.balanced,
+        includeTransparent: true,
+      ),
+    );
+    await drain(
+      tester,
+      done: () => media.snapshotDraft(text.text).images.single.failed,
+    );
+    await tester.tap(find.byIcon(Lucide.ArrowUp));
+    await tester.pumpAndSettle();
+    expect(sent.value, 0);
+    final draft = media.snapshotDraft(text.text);
+    expect(draft.text, 'keep my draft');
+    expect(draft.images.single.failed, isTrue);
+    expect(File(draft.images.single.path).readAsBytesSync(), bytes);
+    expect(media.hasUnreadyImages, isTrue);
+    expect(media.snapshotInput(text.text).imagePaths, isEmpty);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'restoring pending HEIC respects the individual Original selection',
+    (tester) async {
+      final (media, text, _, _) = await open(tester);
+      final file = File('test/fixtures/images/pair.heic').absolute;
+      media.restoreDraft(
+        ComposerDraftInput(
+          text: text.text,
+          images: [
+            DraftImage(
+              path: file.path,
+              sourcePath: file.path,
+              processing: true,
+              quality: ImageUploadQuality.original,
+            ),
+          ],
+        ),
+      );
+      await drain(tester, done: () => !media.hasUnreadyImages);
+      final saved = media.snapshotDraft(text.text).images.single;
+      expect(saved.failed, isFalse);
+      expect(File(saved.path).readAsBytesSync(), file.readAsBytesSync());
+      expect(media.snapshotInput(text.text).imagePaths, [saved.path]);
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets(
     'failed attachment opens recovery screen without opening preview',
     (tester) async {

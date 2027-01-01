@@ -29,6 +29,9 @@ void main() {
   Future<void> open(
     WidgetTester tester, {
     Size size = const Size(393, 852),
+    Locale? locale,
+    Future<EditorImage?> Function(int)? onRetry,
+    ValueChanged<int>? onRemove,
     List<EditorImage>? images,
     Future<void> Function(Map<int, ImageEditDocument>)? onSave,
   }) async {
@@ -43,6 +46,7 @@ void main() {
       ChangeNotifierProvider.value(
         value: settings,
         child: MaterialApp(
+          locale: locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Builder(
@@ -55,8 +59,8 @@ void main() {
                           images ??
                           [EditorImage(id: 1, path: path, sourcePath: path)],
                       onSave: onSave ?? (_) async {},
-                      onRetry: (_) async => null,
-                      onRemove: (_) {},
+                      onRetry: onRetry ?? (_) async => null,
+                      onRemove: onRemove ?? (_) {},
                     ),
                   ),
                 ),
@@ -788,6 +792,50 @@ void main() {
     expect(find.text('1:1'), findsOneWidget);
     expect(find.text('Revert').hitTestable(), findsNothing);
   });
+  for (final (name, locale, size) in [
+    ('photo.heic', 'en', const Size(640, 320)),
+    ('photo.heif', 'ru', const Size(640, 320)),
+    ('photo.heic', 'en', const Size(393, 852)),
+    ('photo.jpg', 'en', const Size(640, 320)),
+  ]) {
+    testWidgets('failed $name recovery actions work at $size ($locale)', (
+      tester,
+    ) async {
+      final actions = <String>[];
+      await open(
+        tester,
+        size: size,
+        locale: Locale(locale),
+        images: [EditorImage(id: 1, path: name, failed: true)],
+        onRetry: (id) async {
+          actions.add('retry $id');
+          return null;
+        },
+        onRemove: (id) => actions.add('remove $id'),
+      );
+      expect(tester.takeException(), isNull);
+      final l = AppLocalizations.of(
+        tester.element(find.byType(ImageEditorPage)),
+      )!;
+      expect(
+        find.text(l.imageEditorHeifHint),
+        name.endsWith('.jpg') ? findsNothing : findsOneWidget,
+      );
+      for (final label in [l.imageEditorRetry, l.imageEditorRemove]) {
+        final action = find.text(label);
+        if (size.height == 320 && !name.endsWith('.jpg')) {
+          await tester.ensureVisible(action);
+          await tester.pumpAndSettle();
+        }
+        expect(action.hitTestable(), findsOneWidget);
+        await tester.tap(action);
+        await tester.pumpAndSettle();
+      }
+      expect(actions, ['retry 1', 'remove 1']);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('failed input shows retry and remove with disabled tools', (
     tester,
   ) async {

@@ -1453,6 +1453,59 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.windows),
   );
 
+  testWidgets(
+    'rejecting an Original Claude HEIC restores the draft before generation',
+    (tester) async {
+      final controller = await pumpHarness(tester);
+      await tester.runAsync(() async {
+        final config = settings.getProviderConfig('SiliconFlow');
+        await settings.setProviderConfig(
+          config.id,
+          config.copyWith(providerType: ProviderKind.claude),
+        );
+        final convo = await service.createConversation(title: 'HEIF draft');
+        await controller.debugViewModel.switchConversation(convo.id);
+        final drafts = service.composerDrafts!;
+        await drafts.load(convo.id);
+        final dir = await drafts.directoryFor(convo.id);
+        final source = File('test/fixtures/images/pair.heic');
+        final copy = await source.copy('${dir.path}/pair.heic');
+        final input = ComposerDraftInput(
+          text: 'describe',
+          images: [
+            DraftImage(
+              path: copy.path,
+              sourcePath: copy.path,
+              quality: ImageUploadQuality.original,
+            ),
+          ],
+        );
+        final submission = await drafts.beginSubmission(convo.id, input);
+        expect(
+          await controller.sendMessage(input.toInput(submission: submission)),
+          ChatInputSubmissionResult.rejected,
+        );
+        final restored = drafts.peek(convo.id)!.active;
+        expect(restored.text, input.text);
+        expect(restored.images.single.quality, ImageUploadQuality.original);
+        expect(
+          await File(restored.images.single.path).readAsBytes(),
+          await source.readAsBytes(),
+        );
+        expect(await service.loadMessages(convo.id), isEmpty);
+        expect(streamRequestCount, 0);
+      });
+      await tester.pump();
+      expect(
+        AppSnackBarManager().activeToasts.map((e) => e.notification.message),
+        contains(AppLocalizationsEn().attachmentClaudeHeif),
+      );
+      AppSnackBarManager().dismissAll();
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+    },
+  );
+
   testWidgets('an already prepared switch skips a deleted conversation', (
     tester,
   ) async {

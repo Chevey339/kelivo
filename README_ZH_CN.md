@@ -126,6 +126,8 @@ Kelivo 不只是聊天。模型可以联网搜索、调用 MCP 服务器、按�
 
 Linux 使用系统播放器播放视频。使用 AppImage 或 tar.gz 时，安装 `ffmpeg` 即可为视频生成封面。
 
+在 Linux 上，压缩上传 HEIC 和 HEIF 照片需要可选的 ImageMagick 7 `magick` 命令，并且该命令须支持通过 libheif 解码 HEIC。如果无法转换，请选择**原图**并通过文件选择器添加照片，或添加 JPEG 或 PNG。
+
 官网的[下载页](https://kelivo.psycheas.top/downloads)提供同样的安装包。
 
 ## 🧭 快速上手

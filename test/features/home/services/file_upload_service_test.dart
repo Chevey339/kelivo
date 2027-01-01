@@ -53,6 +53,8 @@ void main() {
       expect(
         picker.extensions,
         containsAll([
+          'heics',
+          'heifs',
           'pdf',
           'docx',
           'txt',
@@ -74,6 +76,8 @@ void main() {
         service.inferMimeByExtension('Dockerfile'),
         'application/octet-stream',
       );
+      expect(service.isImageExtension('animation.heics'), isTrue);
+      expect(service.isImageExtension('animation.heifs'), isTrue);
       expect(service.inferMimeByExtension('Voice.M4A'), 'audio/mp4');
       expect(service.inferMimeByExtension('recording.flac'), 'audio/flac');
       expect(
@@ -108,6 +112,7 @@ void main() {
       }
       expect(regularDocumentRoute.needsLocalText(file('song.m4a')), isFalse);
       const hosted = (
+        claudeImages: false,
         workspaceBound: false,
         workspaceFiles: false,
         nativePdf: true,
@@ -118,6 +123,7 @@ void main() {
       expect(hosted.needsLocalText(file('data.xlsx')), isFalse);
       expect(hosted.needsLocalText(file('notes.txt')), isTrue);
       const workspace = (
+        claudeImages: false,
         workspaceBound: true,
         workspaceFiles: true,
         nativePdf: false,

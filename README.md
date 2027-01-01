@@ -126,6 +126,8 @@ If Kelivo is useful to you, you can also [support the project on WeChat](docx/sp
 
 Linux uses the system player for video playback. Install `ffmpeg` for video covers with AppImage or tar.gz builds.
 
+On Linux, compressed HEIC and HEIF photo uploads use the optional `magick` command from ImageMagick 7 with HEIC (libheif) decoding support. If conversion is unavailable or fails, choose **Original** and attach through the file picker, or attach a JPEG or PNG.
+
 The [download page](https://kelivo.psycheas.top/downloads) on the website lists the same builds.
 
 ## 🧭 Getting Started

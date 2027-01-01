@@ -361,7 +361,7 @@ class OpenAiImagesAdapter implements MediaAdapter {
               ? await http.MultipartFile.fromPath(
                   field,
                   path,
-                  contentType: MediaType.parse(mimeFromPath(path)),
+                  contentType: MediaType.parse(await mediaReferenceMime(path)),
                 )
               : http.MultipartFile.fromBytes(
                   field,

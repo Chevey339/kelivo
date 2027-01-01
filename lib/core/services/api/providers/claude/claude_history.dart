@@ -1,3 +1,6 @@
+import '../../../../providers/settings_provider.dart';
+import '../../../../utils/provider_url.dart' show googleRequestModelId;
+import '../../../chat/text_file_decoder.dart';
 import '../../../app_control/transcript.dart';
 import '../../request_history_context.dart';
 import '../../request_image_context.dart';
@@ -686,18 +689,35 @@ class ClaudeHistory {
     Future<void> addClaudeImage(String source, {String? explicitMime}) async {
       final normalized = normalizeSrc(source);
       if (!seenSources.add(normalized)) return;
-      if (source.startsWith('http://') || source.startsWith('https://')) {
+      final remote =
+          source.startsWith('http://') || source.startsWith('https://');
+      final inline = source.startsWith('data:');
+      var mime = normalizeClaudeImageMime(
+        explicitMime?.trim().isNotEmpty == true
+            ? explicitMime!
+            : inline
+            ? mimeFromDataUrl(source)
+            : mimeFromPath(source),
+      );
+      if (isImageMime(mime)) {
+        if (!remote && !inline) {
+          mime = preferImageSignature(mime, await sniffMimeFromFile(source));
+        } else if (RequestImageContext.current case final context?
+            when inline) {
+          mime = await context.localReferenceMime(source, mime) ?? mime;
+        }
+      }
+      if (!isClaudeSupportedImageMime(mime)) {
+        if (remote) text.add({'type': 'text', 'text': source});
+        return;
+      }
+      if (remote) {
         final download = downloadRemoteImage;
         if (download == null) {
           text.add({'type': 'text', 'text': source});
           return;
         }
         try {
-          final mime = normalizeClaudeImageMime(
-            explicitMime?.trim().isNotEmpty == true
-                ? explicitMime!
-                : mimeFromPath(Uri.parse(source).path),
-          );
           images.add({
             'type': 'image',
             'source': {
@@ -714,12 +734,7 @@ class ClaudeHistory {
         }
         return;
       }
-      if (source.startsWith('data:')) {
-        final mime = normalizeClaudeImageMime(
-          (explicitMime != null && explicitMime.trim().isNotEmpty)
-              ? explicitMime.trim()
-              : mimeFromDataUrl(source),
-        );
+      if (inline) {
         final idx = source.indexOf('base64,');
         if (idx > 0) {
           images.add({
@@ -733,11 +748,6 @@ class ClaudeHistory {
         }
         return;
       }
-      final mime = normalizeClaudeImageMime(
-        (explicitMime != null && explicitMime.trim().isNotEmpty)
-            ? explicitMime.trim()
-            : mimeFromPath(source),
-      );
       final b64 = await tryEncodeBase64File(source, withPrefix: false);
       if (b64 == null) return;
       images.add({
@@ -769,26 +779,39 @@ class ClaudeHistory {
       includeUserPaths: includeUserPaths,
     );
     for (final mediaRef in supplementalRefs) {
-      final mime = mimeForInternalMediaRef(mediaRef);
-      // Never emit Anthropic image blocks for video/audio or other
-      // non-Claude image MIME types (e.g. video/mp4).
-      if (isVideoMime(mime) ||
-          isAudioMime(mime) ||
-          !isClaudeSupportedImageMime(mime)) {
-        final uri = mediaRef.uri;
-        final isRemote =
-            uri.startsWith('http://') || uri.startsWith('https://');
-        if (isRemote) {
-          final normalized = normalizeSrc(uri);
-          if (seenSources.add(normalized)) {
-            text.add({'type': 'text', 'text': uri});
-          }
-        }
-        continue;
-      }
-      await addClaudeImage(mediaRef.uri, explicitMime: mediaRef.mime);
+      await addClaudeImage(
+        mediaRef.uri,
+        explicitMime: mimeForInternalMediaRef(mediaRef),
+      );
     }
     return (text: text, images: images);
+  }
+}
+
+bool usesClaudeMessages(ProviderConfig config, String modelId) =>
+    config.kind == ProviderKind.claude ||
+    (config.kind == ProviderKind.google &&
+        config.vertexAI == true &&
+        googleRequestModelId(
+          config,
+          apiModelId(config, modelId),
+        ).toLowerCase().startsWith('claude-'));
+
+/// Check only the current attachments. History can contain originals sent
+/// through a different protocol and must remain replayable.
+Future<void> validateClaudeImages(
+  Iterable<String> paths, {
+  RequestImageContext? context,
+}) async {
+  if (context?.omitImages == true) return;
+  for (final path in paths) {
+    final mime =
+        context != null && RequestImageContext.referenceHandle(path) != null
+        ? await context.localReferenceMime(path, mimeFromDataUrl(path))
+        : await inferAttachmentMime(uri: path);
+    if (isHeifFamilyMime(mime)) {
+      throw const AttachmentReadError(AttachmentProblem.claudeHeif, '');
+    }
   }
 }
 

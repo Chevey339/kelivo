@@ -10262,7 +10262,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get imageSettingsPageFooter =>
-      'Sıkıştırma, görüntüler eklendiğinde yapılır. Daha önce kaydedilen veya gönderilen görüntüler etkilenmez. Sıkıştırılan görüntüler JPEG dosyası olarak gönderilir.';
+      'Sıkıştırma, görselleri eklediğinizde uygulanır. Kaydedilmiş görseller değişmeden kalır. Sıkıştırılan görseller JPEG biçimini kullanır. HEIC ve HEIF fotoğrafların boyutu artabilir. Biçimlerini korumak için Orijinal\'i seçin.';
 
   @override
   String get imageSettingsPageSendSectionTitle => 'Gönderme';
@@ -12912,6 +12912,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get attachmentEncodingUnrecognizedShort => 'Kodlama tanınamadı';
+
+  @override
+  String get attachmentClaudeHeif =>
+      'Claude HEIC veya HEIF kabul etmiyor. Gerekirse şeffaf ve hareketli görseller de dahil olmak üzere görsel sıkıştırmayı etkinleştirin ya da JPEG veya PNG ekleyin.';
 
   @override
   String attachmentNotText(String name) {
@@ -18943,6 +18947,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get imageEditorDiscard => 'At';
+
+  @override
+  String get imageEditorHeifHint =>
+      'Görsel ayarlarında Orijinal\'i seçin ve düzenleyiciyi atlamak için fotoğrafı dosya seçiciyle ekleyin. JPEG veya PNG de ekleyebilirsiniz.';
 
   @override
   String get imageEditorProcessFailed => 'Görsel işlenemedi';

@@ -44,6 +44,8 @@ import 'provider_request_headers.dart';
 import 'providers/claude_official.dart';
 import 'providers/google_gemini.dart';
 import 'providers/google_vertex.dart';
+import 'providers/claude/claude_history.dart'
+    show usesClaudeMessages, validateClaudeImages;
 import 'providers/openai_chat_completions.dart';
 import 'providers/openai_responses.dart';
 import 'providers/zhipu_layout_parsing.dart';
@@ -495,6 +497,22 @@ class ChatApiService {
           spec,
           unicodeSafeMessages,
           userImagePaths,
+        );
+      }
+      if (!textOnly && usesClaudeMessages(config, modelId)) {
+        final index = lastUserInputIndex(unicodeSafeMessages);
+        final refs = supplementalMediaRefs(
+          internalRaw: index < 0
+              ? null
+              : unicodeSafeMessages[index][multimodalInternalMediaPathsKey],
+          userPaths: userImagePaths,
+          includeUserPaths: true,
+        );
+        await validateClaudeImages(
+          refs
+              .where((ref) => isImageMime(mimeForInternalMediaRef(ref)))
+              .map((ref) => ref.uri),
+          context: imageContext,
         );
       }
       final safeMessages = await stripUnsupportedMediaFromMessages(

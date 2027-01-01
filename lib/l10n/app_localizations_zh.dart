@@ -9699,7 +9699,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get imageSettingsPageFooter =>
-      '压缩在添加图片时进行，已保存或已发送的图片不受影响；压缩后图片以 JPEG 格式随消息发送。';
+      '添加图片时进行压缩，不影响已保存的图片。压缩后的图片采用 JPEG 格式，HEIC 和 HEIF 照片可能会变大。选择原图可保留原格式。';
 
   @override
   String get imageSettingsPageSendSectionTitle => '发送';
@@ -12213,6 +12213,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get attachmentEncodingUnrecognizedShort => '无法识别编码';
+
+  @override
+  String get attachmentClaudeHeif =>
+      'Claude 不支持 HEIC 或 HEIF。请开启图片压缩，必要时也开启透明图片和动图压缩，或改为添加 JPEG 或 PNG 图片。';
 
   @override
   String attachmentNotText(String name) {
@@ -17761,6 +17765,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get imageEditorDiscard => '放弃修改';
+
+  @override
+  String get imageEditorHeifHint =>
+      '请在图片设置中选择原图，再通过文件选择器添加照片以跳过编辑器。也可以添加 JPEG 或 PNG 图片。';
 
   @override
   String get imageEditorProcessFailed => '图片处理失败';
@@ -30224,7 +30232,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get imageSettingsPageFooter =>
-      '压缩在添加图片时进行，已保存或已发送的图片不受影响；压缩后图片以 JPEG 格式随消息发送。';
+      '添加图片时进行压缩，不影响已保存的图片。压缩后的图片采用 JPEG 格式，HEIC 和 HEIF 照片可能会变大。选择原图可保留原格式。';
 
   @override
   String get imageSettingsPageSendSectionTitle => '发送';
@@ -32738,6 +32746,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get attachmentEncodingUnrecognizedShort => '无法识别编码';
+
+  @override
+  String get attachmentClaudeHeif =>
+      'Claude 不支持 HEIC 或 HEIF。请开启图片压缩，必要时也开启透明图片和动图压缩，或改为添加 JPEG 或 PNG 图片。';
 
   @override
   String attachmentNotText(String name) {
@@ -38286,6 +38298,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get imageEditorDiscard => '放弃修改';
+
+  @override
+  String get imageEditorHeifHint =>
+      '请在图片设置中选择原图，再通过文件选择器添加照片以跳过编辑器。也可以添加 JPEG 或 PNG 图片。';
 
   @override
   String get imageEditorProcessFailed => '图片处理失败';
@@ -50786,7 +50802,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get imageSettingsPageFooter =>
-      '壓縮會在加入圖片時進行，已儲存或已傳送的圖片不受影響；壓縮後圖片會以 JPEG 格式隨訊息傳送。';
+      '新增圖片時才會壓縮。已儲存的圖片不會變更。壓縮後的圖片會使用 JPEG 格式。HEIC 和 HEIF 照片可能會變大。選擇「原圖」可保留原格式。';
 
   @override
   String get imageSettingsPageSendSectionTitle => '傳送';
@@ -53301,6 +53317,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get attachmentEncodingUnrecognizedShort => '無法辨識編碼';
+
+  @override
+  String get attachmentClaudeHeif =>
+      'Claude 不支援 HEIC 或 HEIF。請啟用圖片壓縮（必要時也包含透明圖片和動畫圖片），或改為附加 JPEG 或 PNG。';
 
   @override
   String attachmentNotText(String name) {
@@ -58895,6 +58915,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get imageEditorDiscard => '放棄修改';
+
+  @override
+  String get imageEditorHeifHint =>
+      '請在圖片設定中選擇「原圖」，再透過檔案選擇器附加照片以略過編輯器。也可以附加 JPEG 或 PNG 圖片。';
 
   @override
   String get imageEditorProcessFailed => '圖片處理失敗';

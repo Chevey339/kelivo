@@ -3,7 +3,6 @@ import 'dart:convert';
 import '../../../providers/settings_provider.dart';
 import '../../api/providers/google_vertex.dart';
 import '../../../utils/provider_url.dart';
-import '../../api/chat_api_helpers.dart' show mimeFromPath;
 import '../media_adapter.dart';
 import '../media_polling.dart';
 import '../media_request.dart';
@@ -130,7 +129,7 @@ Future<({String mime, String base64})> googleImageInput(
   MediaReference reference,
 ) async {
   return (
-    mime: mimeFromPath(reference.path),
+    mime: await mediaReferenceMime(reference.path),
     base64: await mediaReferenceBase64(reference),
   );
 }
