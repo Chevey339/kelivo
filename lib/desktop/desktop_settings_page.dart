@@ -13,6 +13,7 @@ import '../features/provider/widgets/provider_test_details.dart';
 import '../features/provider/widgets/model_protocol.dart';
 import '../features/provider/utils/provider_url_editor.dart';
 import '../features/provider/widgets/provider_input_row.dart';
+import '../features/provider/widgets/provider_key_link.dart';
 import '../features/provider/widgets/fal_catalog_notice.dart';
 import '../features/provider/widgets/fal_model_picker.dart';
 import '../features/provider/widgets/provider_base_url_field.dart';

@@ -436,6 +436,7 @@ void main() {
         addTearDown(() => server.close(force: true));
         var status = 200;
         var missingList = false;
+        var failedList = false;
         final List<Map<String, Object>> rows = [
           if (kind == ProviderKind.google)
             {
@@ -465,6 +466,7 @@ void main() {
           request.response.headers.contentType = ContentType.json;
           request.response.write(
             jsonEncode({
+              'error': failedList ? {'message': 'private detail'} : null,
               if (!missingList)
                 (kind == ProviderKind.google ? 'models' : 'data'): rows,
             }),
@@ -499,7 +501,25 @@ void main() {
           isNull,
         );
         expect(cfg.modelOverrides, isEmpty);
+
+        failedList = true;
+        await expectLater(
+          ProviderManager.listModels(cfg),
+          throwsA(
+            isA<FormatException>().having(
+              (e) => e.message,
+              'diagnostic',
+              isNot(contains('private detail')),
+            ),
+          ),
+        );
         rows.clear();
+        await expectLater(
+          ProviderManager.listModels(cfg),
+          throwsFormatException,
+        );
+        expect(resolver.spec(cfg, model).contextWindow, 262144);
+        failedList = false;
         status = 503;
         await expectLater(
           ProviderManager.listModels(cfg),

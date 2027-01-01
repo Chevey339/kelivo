@@ -144,6 +144,7 @@ class SettingsProvider extends ChangeNotifier {
     'MaruCode',
     '砂糖酒馆',
     'Vercel',
+    'xindu',
     'Aliyun',
     'Zhipu AI',
     'Claude',
@@ -8821,6 +8822,7 @@ class ProviderConfig {
     if (k.contains('kelivoin')) return 'https://api.psycheas.top/v1';
     if (k.contains('openrouter')) return 'https://openrouter.ai/api/v1';
     if (k.contains('vercel')) return 'https://ai-gateway.vercel.sh/v1';
+    if (k == 'xindu') return 'https://xindu.xyz/v1';
     if (k.contains('aihubmix')) return 'https://aihubmix.com/v1';
     if (k.contains('sta1n')) return 'https://sta1n.ai/v1';
     if (k.contains('10dian')) return 'https://api.10dianai.com/v1';
@@ -8996,7 +8998,12 @@ class ProviderConfig {
           id: key,
           enabled: defaultEnabled(key),
           name:
-              displayName ?? (lowerKey == 'vercel' ? 'Vercel AI Gateway' : key),
+              displayName ??
+              switch (lowerKey) {
+                'vercel' => 'Vercel AI Gateway',
+                'xindu' => 'Xindu',
+                _ => key,
+              },
           apiKey: '',
           baseUrl: base,
           providerType: ProviderKind.openai,
@@ -9019,16 +9026,20 @@ class ProviderConfig {
           autoVersionDisabled: lowerKey == 'fal',
           avatarType: lowerKey == 'fal' ? 'icon' : null,
           avatarValue: lowerKey == 'fal' ? 'assets/icons/fal-color.svg' : null,
-          modelOverrides: lowerKey == 'sean ai'
-              ? const {
-                  '入梦 Flash': {
-                    'type': 'chat',
-                    'input': ['text', 'image'],
-                    'output': ['text'],
-                    'abilities': ['tool', 'reasoning'],
-                  },
-                }
-              : const {},
+          modelOverrides: switch (lowerKey) {
+            'xindu' => const {
+              'gpt-6.3-astra': {'apiProtocol': 'responses'},
+            },
+            'sean ai' => const {
+              '入梦 Flash': {
+                'type': 'chat',
+                'input': ['text', 'image'],
+                'output': ['text'],
+                'abilities': ['tool', 'reasoning'],
+              },
+            },
+            _ => const {},
+          },
           proxyEnabled: false,
           proxyHost: '',
           proxyPort: '8080',

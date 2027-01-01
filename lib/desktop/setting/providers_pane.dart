@@ -383,6 +383,7 @@ class _DesktopProvidersBodyState extends State<_DesktopProvidersBody> {
       (name: 'MaruCode', key: 'MaruCode'),
       (name: '砂糖酒馆', key: '砂糖酒馆'),
       (name: 'Vercel AI Gateway', key: 'Vercel'),
+      (name: 'Xindu', key: 'xindu'),
       (name: l10n.providersPageAliyunName, key: 'Aliyun'),
       (name: l10n.providersPageZhipuName, key: 'Zhipu AI'),
       (name: 'Claude', key: 'Claude'),
@@ -1548,6 +1549,7 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                 else
                   ProviderInputRow(
                     controller: _apiKeyCtrl,
+                    helperRich: providerKeyLink(context, cfg),
                     desktop: true,
                     obscure: !_showApiKey,
                     enableSuggestions: false,
