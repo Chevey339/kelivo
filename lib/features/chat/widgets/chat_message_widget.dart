@@ -3807,10 +3807,8 @@ class _ChatMessageWidgetState extends State<ChatMessageWidget> {
               ToolApprovalRequest? requestFor(TimelineToolRef tool) =>
                   approval?.pendingForRunningCall(
                     toolName: tool.toolName,
-                    loading:
-                        tool.loading &&
-                        (tool.toolName != LocalToolNames.appControl ||
-                            widget.message.isStreaming),
+                    loading: tool.loading,
+                    messageStreaming: widget.message.isStreaming,
                     toolCallId: tool.providerId,
                     conversationId: widget.message.conversationId,
                   );
@@ -5381,9 +5379,8 @@ ToolApprovalRequest? _matchingApprovalRequest({
 }) {
   return approval.pendingForRunningCall(
     toolName: part.toolName,
-    loading:
-        part.loading &&
-        (part.toolName != LocalToolNames.appControl || messageStreaming),
+    loading: part.loading,
+    messageStreaming: messageStreaming,
     toolCallId: part.id,
     conversationId: conversationId,
   );
@@ -5452,10 +5449,8 @@ List<_TimelineStepData> _visibleChatTimelineSteps(
               showToolCards: showToolCards,
               pendingApproval:
                   approval?.pendingForRunningCall(
-                    loading:
-                        step.tool!.loading &&
-                        (step.tool!.toolName != LocalToolNames.appControl ||
-                            messageStreaming),
+                    loading: step.tool!.loading,
+                    messageStreaming: messageStreaming,
                     toolName: step.tool!.toolName,
                     toolCallId: step.tool!.id,
                     conversationId: conversationId,

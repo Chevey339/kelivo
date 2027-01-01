@@ -872,9 +872,26 @@ class HomeViewModel extends ChangeNotifier {
     return true;
   }
 
+  /// Shows the approval buttons again for calls that were still waiting when
+  /// the app closed, and continues the reply once the user has answered.
+  void restorePendingApprovals(ChatMessage message) {
+    _chatActions.restorePendingApprovals(message)?.then((answers) async {
+      if (answers == null || !_contextProvider.mounted) return;
+      final continued =
+          currentConversation?.id == message.conversationId &&
+          await continueAssistantMessageAfterToolAnswer(
+            message,
+            approvals: answers,
+          );
+      // Nothing ran if the conversation was busy, so the calls still wait.
+      if (!continued) restorePendingApprovals(message);
+    });
+  }
+
   Future<bool> continueAssistantMessageAfterToolAnswer(
-    ChatMessage message,
-  ) async {
+    ChatMessage message, {
+    ToolApprovalAnswers? approvals,
+  }) async {
     final conversation = currentConversation;
     if (conversation == null) {
       return false;
@@ -886,6 +903,7 @@ class HomeViewModel extends ChangeNotifier {
     final result = await _chatActions.continueAssistantMessageAfterToolAnswer(
       message: message,
       conversation: conversation,
+      approvals: approvals,
     );
 
     if (!result.success) {
@@ -1857,6 +1875,7 @@ class HomeViewModel extends ChangeNotifier {
           m,
           getToolEventsFromDb: (id) => _chatService.getToolEventsForMessage(m),
         );
+        restorePendingApprovals(m);
 
         final cleanedContent = _chatService.migrateLegacyGeminiThoughtSignature(
           m.content,

@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
+
+import 'local_tools_service.dart';
 
 /// Result of a tool approval request.
 class ToolApprovalResult {
@@ -32,6 +35,9 @@ class ToolApprovalRequest {
   final String? assistantId;
   final String? requestedPath;
   final String? realTarget;
+
+  /// Asked before the app closed, so no tool handler waits for the answer.
+  final bool restored;
   final Completer<ToolApprovalResult> _completer;
 
   ToolApprovalRequest({
@@ -44,10 +50,27 @@ class ToolApprovalRequest {
     this.assistantId,
     this.requestedPath,
     this.realTarget,
+    this.restored = false,
     required this._completer,
   });
 
   Future<ToolApprovalResult> get future => _completer.future;
+
+  /// Tool-event metadata key that holds [toJson] while the call waits.
+  static const metadataKey = 'pendingApproval';
+
+  Map<String, dynamic> toJson() => {
+    'allowFullAccess': allowFullAccess,
+    'arguments': arguments,
+    'workspaceId': ?workspaceId,
+    'assistantId': ?assistantId,
+    'requestedPath': ?requestedPath,
+    'realTarget': ?realTarget,
+  };
+
+  bool _asksTheSameAs(ToolApprovalRequest other) =>
+      const DeepCollectionEquality().equals(toJson(), other.toJson()) &&
+      toolName == other.toolName;
 }
 
 /// Manages approval state for MCP tool calls that require user confirmation.
@@ -64,6 +87,8 @@ class ToolApprovalRequest {
 /// placeholder id such as `round-0:tool-1` keep independent Completers.
 class ToolApprovalService extends ChangeNotifier {
   final Map<_PendingKey, ToolApprovalRequest> _pending = {};
+  final Map<_PendingKey, (ToolApprovalRequest, ToolApprovalResult)> _answered =
+      {};
   int _unscopedSeq = 0;
 
   /// Unmodifiable snapshot of pending approval requests.
@@ -86,19 +111,26 @@ class ToolApprovalService extends ChangeNotifier {
   }
 
   /// A provider may reuse a fallback ID in a later turn. Only the active
-  /// call with the matching tool name can present that request.
+  /// call with the matching tool name can present that request. App control
+  /// also needs its reply to be running, unless the request was restored.
   ToolApprovalRequest? pendingForRunningCall({
     required String toolCallId,
     required String toolName,
     required String? conversationId,
     required bool loading,
+    bool messageStreaming = false,
   }) {
     if (!loading) return null;
     final request = pendingFor(
       toolCallId: toolCallId,
       conversationId: conversationId,
     );
-    return request?.toolName == toolName ? request : null;
+    if (request == null || request.toolName != toolName) return null;
+    return toolName != LocalToolNames.appControl ||
+            messageStreaming ||
+            request.restored
+        ? request
+        : null;
   }
 
   /// Look up a pending request by conversation and tool-call id.
@@ -142,14 +174,14 @@ class ToolApprovalService extends ChangeNotifier {
   }) {
     final key = _storageKey(conversationId, toolCallId);
     final existing = _pending[key];
-    if (existing != null) {
+    if (existing != null && !existing.restored) {
       if (!allowFullAccess || !existing.allowFullAccess) {
         return Future.value(ToolApprovalResult.denied('call_id_conflict'));
       }
       return existing.future;
     }
     final completer = Completer<ToolApprovalResult>();
-    _pending[key] = ToolApprovalRequest(
+    final request = ToolApprovalRequest(
       toolCallId: toolCallId,
       toolName: toolName,
       allowFullAccess: allowFullAccess,
@@ -161,8 +193,58 @@ class ToolApprovalService extends ChangeNotifier {
       realTarget: realTarget,
       completer: completer,
     );
+    final answered = _answered.remove(key);
+    if (answered != null && answered.$1._asksTheSameAs(request)) {
+      return Future.value(answered.$2);
+    }
+    // A later turn may reuse the ID of a call that was never answered.
+    existing?._completer.complete(ToolApprovalResult.denied('cancelled'));
+    _pending[key] = request;
     notifyListeners();
     return completer.future;
+  }
+
+  /// Asks again for a call that still waited when the app closed. [saved] is
+  /// its [ToolApprovalRequest.toJson]. Returns null if the call already waits.
+  ToolApprovalRequest? restore(
+    Map<String, dynamic> saved, {
+    required String toolCallId,
+    required String toolName,
+    required String conversationId,
+  }) {
+    final key = _scopedKey(conversationId, toolCallId);
+    if (_pending.containsKey(key)) return null;
+    final request = _pending[key] = ToolApprovalRequest(
+      toolCallId: toolCallId,
+      toolName: toolName,
+      allowFullAccess: saved['allowFullAccess'] == true,
+      arguments: (saved['arguments'] as Map).cast<String, dynamic>(),
+      conversationId: conversationId,
+      workspaceId: saved['workspaceId'] as String?,
+      assistantId: saved['assistantId'] as String?,
+      requestedPath: saved['requestedPath'] as String?,
+      realTarget: saved['realTarget'] as String?,
+      restored: true,
+      completer: Completer<ToolApprovalResult>(),
+    );
+    notifyListeners();
+    return request;
+  }
+
+  /// Runs [action] with the user's answer to a [restore]d request. The answer
+  /// serves one identical request; anything else asks the user again.
+  Future<T> withAnswer<T>(
+    ToolApprovalRequest request,
+    ToolApprovalResult result,
+    Future<T> Function() action,
+  ) async {
+    final key = _scopedKey(request.conversationId!, request.toolCallId);
+    _answered[key] = (request, result);
+    try {
+      return await action();
+    } finally {
+      _answered.remove(key);
+    }
   }
 
   /// Approve a pending tool call.
@@ -232,12 +314,14 @@ class ToolApprovalService extends ChangeNotifier {
   /// no recorded conversation are cancelled too (fail-safe against leaking a
   /// blocked tool handler), but approvals owned by other conversations keep
   /// waiting so cancelling one conversation cannot break another's stream.
+  /// Restored requests belong to an earlier reply and keep waiting too.
   void cancelForConversation(String conversationId) {
     final toCancel = _pending.values
         .where(
           (req) =>
-              req.conversationId == null ||
-              req.conversationId == conversationId,
+              !req.restored &&
+              (req.conversationId == null ||
+                  req.conversationId == conversationId),
         )
         .toList();
     if (toCancel.isEmpty) return;

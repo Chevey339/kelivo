@@ -1305,9 +1305,8 @@ class _MessageListViewState extends State<MessageListView> {
     toolCallId: tool.providerId,
     conversationId: message.conversationId,
     toolName: tool.toolName,
-    loading:
-        tool.loading &&
-        (tool.toolName != LocalToolNames.appControl || message.isStreaming),
+    loading: tool.loading,
+    messageStreaming: message.isStreaming,
   );
 
   double _estimateReasoningStepHeight(

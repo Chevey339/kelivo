@@ -1133,6 +1133,23 @@ class ToolHandlerService {
     };
   }
 
+  /// The result of a call that the user denied after the app was reopened.
+  static ClientToolResult deniedResult(
+    ToolApprovalRequest request,
+    String? reason,
+  ) => ClientToolResult(
+    _toolError(
+      error: 'approval_denied',
+      message: reason ?? 'User denied the tool call',
+      tool: request.toolName,
+    ),
+    metadata: {
+      'toolPermissionError': 'approval_denied',
+      if (request.toolName == LocalToolNames.appControl)
+        'appControl': {...request.arguments, 'status': 'denied'},
+    },
+  );
+
   /// Handle memory tool calls (§10).
   ///
   /// Returns null if the tool is not a memory tool or the relevant gate is off.

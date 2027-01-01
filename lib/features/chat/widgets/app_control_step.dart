@@ -312,7 +312,7 @@ class _AppControlStepState extends State<_AppControlStep> {
   ToolApprovalRequest? _pending;
 
   void _watchApproval() {
-    final next = widget.messageStreaming && widget.part.loading
+    final next = widget.part.loading
         ? context.read<ToolApprovalService>()
         : null;
     if (!identical(_approvals, next)) {
@@ -328,6 +328,7 @@ class _AppControlStepState extends State<_AppControlStep> {
     toolCallId: widget.part.id,
     toolName: widget.part.toolName,
     loading: widget.part.loading,
+    messageStreaming: widget.messageStreaming,
   );
 
   void _approvalChanged() {

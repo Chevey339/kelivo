@@ -202,14 +202,6 @@ class MessageGenerationService {
     bool persistWorldBookActivation = true,
     void Function(int before, int after)? onWorldBookActivationPersisted,
   }) async {
-    WorkspaceProvider? workspaceProvider;
-    WorkspaceRuntimeProvider? runtimeProvider;
-    ExternalMountsProvider? externalMounts;
-    try {
-      workspaceProvider = contextProvider.read<WorkspaceProvider>();
-      runtimeProvider = contextProvider.read<WorkspaceRuntimeProvider>();
-      externalMounts = contextProvider.read<ExternalMountsProvider?>();
-    } catch (_) {}
     messages = await profileAwareHistory(
       messages,
       includeUserProfile: assistant?.canUseUserProfile ?? false,
@@ -353,16 +345,7 @@ class MessageGenerationService {
     var addedWorkspace = false;
     var workspaceAttachments = const <AttachmentInfo>[];
     try {
-      if (workspaceProvider != null && runtimeProvider != null) {
-        workspaceContext = await WorkspaceToolsService.resolve(
-          externalMounts: externalMounts,
-          conversationId: currentConversation?.id,
-          workspaceProvider: workspaceProvider,
-          runtimeProvider: runtimeProvider,
-          chatService: chatService,
-        );
-      }
-      workspaceContext ??= await _skillsOnlyContext(
+      workspaceContext = await _workspaceContext(
         assistant: assistant,
         conversation: currentConversation,
       );
@@ -1591,6 +1574,65 @@ class MessageGenerationService {
           .toList(growable: false),
       spec: spec,
     );
+  }
+
+  /// The tool handler of a reply that was interrupted while a call waited for
+  /// approval, without preparing a new request.
+  Future<ToolCallHandler?> buildInterruptedToolHandler({
+    required Conversation conversation,
+    required SettingsProvider settings,
+    required Assistant? assistant,
+    required String providerKey,
+    required String modelId,
+    required ToolApprovalService approvalService,
+  }) async {
+    final workspaceContext = await _workspaceContext(
+      assistant: assistant,
+      conversation: conversation,
+    );
+    final mcpRouteSnapshot = await generationController.captureMcpToolRoutes(
+      assistant,
+      conversationId: conversation.id,
+      discoverWorkspaceTools: true,
+    );
+    return generationController.buildToolCallHandler(
+      settings,
+      assistant,
+      requestProvider: providerKey,
+      requestModel: modelId,
+      approvalService: approvalService,
+      conversationId: conversation.id,
+      mcpRouteSnapshot: mcpRouteSnapshot,
+      workspaceContext: workspaceContext,
+    );
+  }
+
+  Future<WorkspaceToolContext?> _workspaceContext({
+    required Assistant? assistant,
+    required Conversation? conversation,
+  }) async {
+    WorkspaceProvider? workspaceProvider;
+    WorkspaceRuntimeProvider? runtimeProvider;
+    ExternalMountsProvider? externalMounts;
+    try {
+      workspaceProvider = contextProvider.read<WorkspaceProvider>();
+      runtimeProvider = contextProvider.read<WorkspaceRuntimeProvider>();
+      externalMounts = contextProvider.read<ExternalMountsProvider?>();
+    } catch (_) {}
+    final resolved = workspaceProvider == null || runtimeProvider == null
+        ? null
+        : await WorkspaceToolsService.resolve(
+            externalMounts: externalMounts,
+            conversationId: conversation?.id,
+            workspaceProvider: workspaceProvider,
+            runtimeProvider: runtimeProvider,
+            chatService: chatService,
+          );
+    return resolved ??
+        await _skillsOnlyContext(
+          assistant: assistant,
+          conversation: conversation,
+        );
   }
 
   Future<WorkspaceToolContext?> _skillsOnlyContext({
