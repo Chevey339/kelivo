@@ -52,6 +52,11 @@ enum BusinessEntityKind {
     tableName: 'extension_entity_rows',
     extensionKind: 'skill',
   ),
+  clientCertificate(
+    sourceKey: 'client_certificates_v1',
+    tableName: 'extension_entity_rows',
+    extensionKind: 'clientCertificate',
+  ),
   userProfileField(
     sourceKey: 'user_profile_fields_v1',
     tableName: 'user_profile_field_rows',

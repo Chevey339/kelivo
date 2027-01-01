@@ -8,6 +8,7 @@ import 'dart:math' as math;
 import '../../core/services/mcp/stdio_arguments.dart';
 import '../../features/mcp/widgets/mcp_environment_picker.dart';
 import '../../features/mcp/widgets/mcp_oauth_settings.dart';
+import '../../features/settings/widgets/client_certificate_field.dart';
 
 import 'package:flutter/material.dart';
 import '../../features/mcp/widgets/mcp_workspace_binding_field.dart';
@@ -63,6 +64,7 @@ class _DesktopMcpEditDialogState extends State<_DesktopMcpEditDialog>
   McpTransportType _transport = McpTransportType.http;
   final _urlCtrl = TextEditingController();
   final List<_HeaderEntry> _headers = [];
+  String? _clientCertificateId;
   // STDIO fields
   final _cmdCtrl = TextEditingController();
   final _argsCtrl = TextEditingController(); // space-separated args
@@ -91,6 +93,7 @@ class _DesktopMcpEditDialogState extends State<_DesktopMcpEditDialog>
       _nameCtrl.text = server.name;
       _transport = server.transport;
       _urlCtrl.text = server.url;
+      _clientCertificateId = server.clientCertificateId;
       server.headers.forEach((k, v) {
         _headers.add(
           _HeaderEntry(
@@ -284,6 +287,8 @@ class _DesktopMcpEditDialogState extends State<_DesktopMcpEditDialog>
             transport: _transport,
             url: url,
             headers: headers,
+            clientCertificateId: _clientCertificateId,
+            clearClientCertificate: _clientCertificateId == null,
             oauthClient: oauthClient,
             clearOAuthClient: oauthClient == null,
             oauthRedirectUri: _oauth.redirectUri,
@@ -300,6 +305,7 @@ class _DesktopMcpEditDialogState extends State<_DesktopMcpEditDialog>
           transport: _transport,
           url: url,
           headers: headers,
+          clientCertificateId: _clientCertificateId,
           oauthClient: oauthClient,
           oauthRedirectUri: _oauth.redirectUri,
         );
@@ -593,6 +599,16 @@ class _DesktopMcpEditDialogState extends State<_DesktopMcpEditDialog>
         ],
         const SizedBox(height: 16),
         if (!isBuiltin && _transport != McpTransportType.stdio) ...[
+          Text(
+            l10n.clientCertificateFieldLabel,
+            style: TextStyle(fontSize: 13, fontWeight: AppFontWeights.semibold),
+          ),
+          const SizedBox(height: 8),
+          ClientCertificateField(
+            value: _clientCertificateId,
+            onChanged: (id) => setState(() => _clientCertificateId = id),
+          ),
+          const SizedBox(height: 16),
           Text(
             l10n.mcpServerEditSheetCustomHeadersTitle,
             style: TextStyle(fontSize: 13, fontWeight: AppFontWeights.semibold),

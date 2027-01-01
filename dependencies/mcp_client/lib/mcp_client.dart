@@ -1,3 +1,5 @@
+import 'dart:io' show SecurityContext;
+
 import 'package:meta/meta.dart';
 import 'package:logging/logging.dart';
 
@@ -142,6 +144,7 @@ sealed class TransportConfig {
     bool enableDeflate,
     int compressionLevel,
     int maxMissedHeartbeats,
+    SecurityContext? securityContext,
   }) = SseTransportConfig;
 
   /// Configuration for Streamable HTTP transport with all features
@@ -157,6 +160,7 @@ sealed class TransportConfig {
     int maxMissedHeartbeats,
     bool
     terminateOnClose, // Whether to send DELETE on disconnect (default: true)
+    SecurityContext? securityContext,
   }) = StreamableHttpTransportConfig;
 }
 
@@ -189,6 +193,7 @@ final class SseTransportConfig extends TransportConfig {
   final bool enableDeflate;
   final int compressionLevel;
   final int maxMissedHeartbeats;
+  final SecurityContext? securityContext;
 
   const SseTransportConfig({
     required this.serverUrl,
@@ -203,6 +208,7 @@ final class SseTransportConfig extends TransportConfig {
     this.enableDeflate = true,
     this.compressionLevel = 6,
     this.maxMissedHeartbeats = 3,
+    this.securityContext,
   });
 }
 
@@ -218,6 +224,7 @@ final class StreamableHttpTransportConfig extends TransportConfig {
   final Duration? heartbeatInterval;
   final int maxMissedHeartbeats;
   final bool terminateOnClose;
+  final SecurityContext? securityContext;
 
   const StreamableHttpTransportConfig({
     required this.baseUrl,
@@ -230,6 +237,7 @@ final class StreamableHttpTransportConfig extends TransportConfig {
     this.heartbeatInterval,
     this.maxMissedHeartbeats = 3,
     this.terminateOnClose = true, // Default: true for backward compatibility
+    this.securityContext,
   });
 }
 
@@ -303,6 +311,7 @@ class McpClient {
         enableCompression: final enableCompression,
         heartbeatInterval: final heartbeatInterval,
         maxMissedHeartbeats: final maxMissedHeartbeats,
+        securityContext: final securityContext,
       ) =>
         _createUnifiedSseTransport(
           serverUrl: serverUrl,
@@ -313,6 +322,7 @@ class McpClient {
           enableCompression: enableCompression,
           heartbeatInterval: heartbeatInterval,
           maxMissedHeartbeats: maxMissedHeartbeats,
+          securityContext: securityContext,
         ),
       StreamableHttpTransportConfig(
         baseUrl: final baseUrl,
@@ -325,6 +335,7 @@ class McpClient {
         heartbeatInterval: final _,
         maxMissedHeartbeats: final _,
         terminateOnClose: final terminateOnClose,
+        securityContext: final securityContext,
       ) =>
         StreamableHttpClientTransport.create(
           baseUrl: baseUrl,
@@ -334,6 +345,7 @@ class McpClient {
           useHttp2: useHttp2,
           oauthConfig: oauthConfig,
           terminateOnClose: terminateOnClose,
+          securityContext: securityContext,
         ),
     };
   }
@@ -348,7 +360,19 @@ class McpClient {
     bool enableCompression = false,
     Duration? heartbeatInterval,
     int maxMissedHeartbeats = 3,
+    SecurityContext? securityContext,
   }) async {
+    final specialized =
+        oauthConfig != null ||
+        oauthToken != null ||
+        bearerToken != null ||
+        enableCompression ||
+        heartbeatInterval != null;
+    if (securityContext != null && specialized) {
+      throw UnsupportedError(
+        'A client certificate requires the basic SSE transport',
+      );
+    }
     // Determine which SSE transport to use based on features
     if (oauthConfig != null || oauthToken != null || bearerToken != null) {
       // Use OAuth-enabled SSE transport
@@ -380,6 +404,7 @@ class McpClient {
       return await SseClientTransport.create(
         serverUrl: serverUrl,
         headers: headers,
+        securityContext: securityContext,
       );
     }
   }

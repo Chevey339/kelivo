@@ -4429,6 +4429,26 @@
   "assistantEditPresetRoleAssistant": "Assistant",
   "desktopTtsPleaseAddProvider": "Please add a TTS provider first",
   "settingsPageNetworkProxy": "Network Proxy",
+  "settingsPageClientCertificates": "Client Certificates",
+  "clientCertificatesDescription": "Import a PKCS#12 (.p12, .pfx) or PEM file that contains a certificate and its private key, then select it in a provider's network settings or in an MCP server. Certificates installed in the system settings are not available to Kelivo.",
+  "clientCertificatesEmpty": "No client certificates imported",
+  "clientCertificatesImport": "Import Certificate",
+  "clientCertificatesRename": "Rename",
+  "clientCertificatesDelete": "Delete",
+  "clientCertificatesCancel": "Cancel",
+  "clientCertificatesSave": "Save",
+  "clientCertificatesDeleteTitle": "Delete Certificate",
+  "clientCertificatesDeleteMessage": "Providers and MCP servers that use \"{name}\" will connect without a client certificate.",
+  "clientCertificatesPasswordTitle": "Certificate Password",
+  "clientCertificatesPasswordHint": "Password",
+  "clientCertificatesPasswordSubmit": "Unlock",
+  "clientCertificatesWrongPassword": "Wrong password, or the file does not contain a certificate with its private key",
+  "clientCertificatesReadFailed": "The certificate file could not be read",
+  "clientCertificatesNameTitle": "Certificate Name",
+  "clientCertificatesNameHint": "Name",
+  "clientCertificateFieldLabel": "Client Certificate",
+  "clientCertificateNone": "None",
+  "clientCertificateMissing": "Missing certificate",
   "networkProxyEnableLabel": "Enable Proxy",
   "networkProxySettingsHeader": "Proxy Settings",
   "networkProxyType": "Proxy Type",
@@ -16567,6 +16587,71 @@
   },
   "@settingsPageNetworkProxy": {
     "description": "Settings menu item and page title for the network proxy configuration."
+  },
+  "@settingsPageClientCertificates": {
+    "description": "Settings menu item and page title for managing imported TLS client certificates (mutual TLS identities)."
+  },
+  "@clientCertificatesDescription": {
+    "description": "Explanation at the top of the client certificates page. PKCS#12 and PEM are file formats; .p12, .pfx and .pem are file extensions and stay untranslated. \"System settings\" means the operating system's certificate store, for example iOS Settings profiles."
+  },
+  "@clientCertificatesEmpty": {
+    "description": "Placeholder shown in the client certificates list when nothing has been imported yet."
+  },
+  "@clientCertificatesImport": {
+    "description": "Button on the client certificates page, and the last entry of the certificate picker, that opens a file picker to import a certificate file."
+  },
+  "@clientCertificatesRename": {
+    "description": "Tooltip of the button that renames an imported client certificate."
+  },
+  "@clientCertificatesDelete": {
+    "description": "Tooltip of the button that deletes an imported client certificate, and the confirm button of the delete dialog."
+  },
+  "@clientCertificatesCancel": {
+    "description": "Cancel button in the client certificate password, name and delete dialogs."
+  },
+  "@clientCertificatesSave": {
+    "description": "Confirm button of the dialog that names or renames a client certificate."
+  },
+  "@clientCertificatesDeleteTitle": {
+    "description": "Title of the confirmation dialog shown before deleting an imported client certificate."
+  },
+  "@clientCertificatesDeleteMessage": {
+    "description": "Body of the delete confirmation dialog. {name} is the user-chosen name of the certificate being deleted.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@clientCertificatesPasswordTitle": {
+    "description": "Title of the dialog that asks for the password protecting the imported certificate file or its private key."
+  },
+  "@clientCertificatesPasswordHint": {
+    "description": "Hint text of the password field in the certificate password dialog."
+  },
+  "@clientCertificatesPasswordSubmit": {
+    "description": "Confirm button of the certificate password dialog; it decrypts the certificate file with the entered password."
+  },
+  "@clientCertificatesWrongPassword": {
+    "description": "Error message shown after a certificate file could not be opened with the entered password."
+  },
+  "@clientCertificatesReadFailed": {
+    "description": "Error message shown when the selected certificate file cannot be read from disk."
+  },
+  "@clientCertificatesNameTitle": {
+    "description": "Title of the dialog that asks for a display name when importing or renaming a client certificate."
+  },
+  "@clientCertificatesNameHint": {
+    "description": "Hint text of the name field in the certificate name dialog."
+  },
+  "@clientCertificateFieldLabel": {
+    "description": "Label of the picker in provider network settings and the MCP server editor that selects which imported client certificate the connection presents."
+  },
+  "@clientCertificateNone": {
+    "description": "Picker option and displayed value meaning that no client certificate is presented."
+  },
+  "@clientCertificateMissing": {
+    "description": "Displayed value of the client certificate picker when the selected certificate no longer exists on this device."
   },
   "@networkProxyEnableLabel": {
     "description": "Label for the switch that turns the proxy on or off."

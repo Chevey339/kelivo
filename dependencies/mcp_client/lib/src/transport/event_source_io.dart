@@ -18,7 +18,10 @@ class EventSource implements stub.EventSource {
   final SseParser _parser = SseParser();
   bool _isConnected = false;
 
-  EventSource();
+  EventSource({SecurityContext? securityContext})
+    : _securityContext = securityContext;
+
+  final SecurityContext? _securityContext;
 
   @override
   bool get isConnected => _isConnected;
@@ -44,7 +47,7 @@ class EventSource implements stub.EventSource {
 
     try {
       // Initialize connection
-      _client = HttpClient();
+      _client = HttpClient(context: _securityContext);
       _request = await _client!.getUrl(Uri.parse(url));
 
       // Set up MCP standard SSE headers

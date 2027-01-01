@@ -31,11 +31,13 @@ import '../services/search/web_fetch_service.dart';
 import '../services/tts/network_tts.dart';
 import '../services/tts/tts_text_selection.dart';
 import '../services/asr/asr_service_options.dart';
+import '../services/network/client_certificates.dart';
 import '../services/network/request_logger.dart';
 import '../services/logging/context_logger.dart';
 import '../services/logging/flutter_logger.dart';
 import '../services/learning_mode_store.dart';
 import '../models/api_keys.dart';
+import '../models/client_certificate.dart';
 import '../utils/provider_url.dart';
 import '../models/avatar_config.dart';
 import '../models/backup.dart';
@@ -507,6 +509,7 @@ class SettingsProvider extends ChangeNotifier {
   static const String _defaultGlobalProxyBypassRules =
       'localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,::1';
   static const String _autoRetryOptionsKey = 'auto_retry_options';
+  static const String _clientCertificatesKey = 'client_certificates_v1';
   // TTS services (network)
   static const String _ttsServicesKey = 'tts_services_v1';
   static const String _ttsSelectedServiceIdKey = 'tts_selected_service_id_v1';
@@ -520,6 +523,9 @@ class SettingsProvider extends ChangeNotifier {
   // Desktop UI
   static const String _desktopSidebarWidthKey = 'desktop_sidebar_width_v1';
   static const String _desktopSidebarOpenKey = 'desktop_sidebar_open_v1';
+
+  List<ClientCertificate> _clientCertificates = const <ClientCertificate>[];
+  List<ClientCertificate> get clientCertificates => _clientCertificates;
 
   // ===== Network TTS services =====
   List<TtsServiceOptions> _ttsServices = const <TtsServiceOptions>[];
@@ -1784,6 +1790,22 @@ class SettingsProvider extends ChangeNotifier {
     }
     AutoRetryConfig.current = _autoRetry;
 
+    try {
+      final raw = prefs.getString(_clientCertificatesKey) ?? '';
+      _clientCertificates = raw.isEmpty
+          ? const <ClientCertificate>[]
+          : List.unmodifiable(
+              (jsonDecode(raw) as List).map(
+                (row) => ClientCertificate.fromJson(
+                  (row as Map).cast<String, dynamic>(),
+                ),
+              ),
+            );
+    } catch (_) {
+      _clientCertificates = const <ClientCertificate>[];
+    }
+    ClientCertificates.replaceAll(_clientCertificates);
+
     // load network TTS services
     String? migratedTtsServices;
     try {
@@ -2116,6 +2138,40 @@ class SettingsProvider extends ChangeNotifier {
     } catch (_) {
       // ignore
     }
+  }
+
+  Future<void> _saveClientCertificates(List<ClientCertificate> v) async {
+    _clientCertificates = List.unmodifiable(v);
+    ClientCertificates.replaceAll(_clientCertificates);
+    notifyListeners();
+    await _preferences.setString(
+      _clientCertificatesKey,
+      jsonEncode(v.map((e) => e.toJson()).toList()),
+    );
+  }
+
+  Future<void> addClientCertificate(ClientCertificate certificate) =>
+      _saveClientCertificates([..._clientCertificates, certificate]);
+
+  Future<void> renameClientCertificate(String id, String name) =>
+      _saveClientCertificates([
+        for (final certificate in _clientCertificates)
+          certificate.id == id ? certificate.copyWith(name: name) : certificate,
+      ]);
+
+  Future<void> removeClientCertificate(String id) async {
+    for (final entry in _providerConfigs.entries.toList()) {
+      if (entry.value.clientCertificateId == id) {
+        await setProviderConfig(
+          entry.key,
+          entry.value.copyWith(clientCertificateId: null),
+        );
+      }
+    }
+    await _saveClientCertificates([
+      for (final certificate in _clientCertificates)
+        if (certificate.id != id) certificate,
+    ]);
   }
 
   Future<void> setTtsServices(List<TtsServiceOptions> v) async {
@@ -7722,6 +7778,7 @@ Requirements:
     copy._customThemes = _customThemes;
     copy._selectedCustomThemeId = _selectedCustomThemeId;
     copy._providerConfigs = _providerConfigs;
+    copy._clientCertificates = _clientCertificates;
     copy._quotaRemaining = _quotaRemaining;
     copy._balanceRefreshInterval = _balanceRefreshInterval;
     copy._balanceRefreshOnReply = _balanceRefreshOnReply;
@@ -8251,6 +8308,7 @@ class ProviderConfig {
   final String? proxyPort;
   final String? proxyUsername;
   final String? proxyPassword;
+  final String? clientCertificateId;
   // Custom provider avatar (same scheme as user plus built-in icon: emoji | url | file | icon | lobehub)
   final String? avatarType; // 'emoji' | 'url' | 'file' | 'icon' | 'lobehub'
   final String? avatarValue;
@@ -8441,6 +8499,7 @@ class ProviderConfig {
     this.proxyPort,
     this.proxyUsername,
     this.proxyPassword,
+    this.clientCertificateId,
     this.avatarType,
     this.avatarValue,
     this.avatarMonochrome = false,
@@ -8566,6 +8625,7 @@ class ProviderConfig {
     String? proxyPort,
     String? proxyUsername,
     String? proxyPassword,
+    Object? clientCertificateId = _sentinel,
     Object? avatarType = _sentinel,
     Object? avatarValue = _sentinel,
     bool? avatarMonochrome,
@@ -8633,6 +8693,9 @@ class ProviderConfig {
     proxyPort: proxyPort ?? this.proxyPort,
     proxyUsername: proxyUsername ?? this.proxyUsername,
     proxyPassword: proxyPassword ?? this.proxyPassword,
+    clientCertificateId: identical(clientCertificateId, _sentinel)
+        ? this.clientCertificateId
+        : clientCertificateId as String?,
     avatarType: (identical(avatarType, _sentinel))
         ? this.avatarType
         : (avatarType as String?),
@@ -8712,6 +8775,7 @@ class ProviderConfig {
     'proxyPort': proxyPort,
     'proxyUsername': proxyUsername,
     'proxyPassword': proxyPassword,
+    if (clientCertificateId != null) 'clientCertificateId': clientCertificateId,
     'avatarType': avatarType,
     'avatarValue': avatarValue,
     'avatarMonochrome': avatarMonochrome,
@@ -8810,6 +8874,7 @@ class ProviderConfig {
     proxyPort: json['proxyPort'] as String?,
     proxyUsername: json['proxyUsername'] as String?,
     proxyPassword: json['proxyPassword'] as String?,
+    clientCertificateId: json['clientCertificateId'] as String?,
     avatarType: json['avatarType'] as String?,
     avatarValue: json['avatarValue'] as String?,
     avatarMonochrome: json['avatarMonochrome'] == true,

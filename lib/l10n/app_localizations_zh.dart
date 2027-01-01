@@ -7862,6 +7862,69 @@ class AppLocalizationsZh extends AppLocalizations {
   String get settingsPageNetworkProxy => '网络代理';
 
   @override
+  String get settingsPageClientCertificates => '客户端证书';
+
+  @override
+  String get clientCertificatesDescription =>
+      '导入包含证书及其私钥的 PKCS#12（.p12、.pfx）或 PEM 文件，然后在供应商的网络设置或 MCP 服务器中选择它。安装在系统设置中的证书无法被 Kelivo 使用。';
+
+  @override
+  String get clientCertificatesEmpty => '尚未导入客户端证书';
+
+  @override
+  String get clientCertificatesImport => '导入证书';
+
+  @override
+  String get clientCertificatesRename => '重命名';
+
+  @override
+  String get clientCertificatesDelete => '删除';
+
+  @override
+  String get clientCertificatesCancel => '取消';
+
+  @override
+  String get clientCertificatesSave => '保存';
+
+  @override
+  String get clientCertificatesDeleteTitle => '删除证书';
+
+  @override
+  String clientCertificatesDeleteMessage(String name) {
+    return '使用“$name”的供应商和 MCP 服务器将不再发送客户端证书。';
+  }
+
+  @override
+  String get clientCertificatesPasswordTitle => '证书密码';
+
+  @override
+  String get clientCertificatesPasswordHint => '密码';
+
+  @override
+  String get clientCertificatesPasswordSubmit => '解锁';
+
+  @override
+  String get clientCertificatesWrongPassword => '密码错误，或文件中不包含证书及其私钥';
+
+  @override
+  String get clientCertificatesReadFailed => '无法读取证书文件';
+
+  @override
+  String get clientCertificatesNameTitle => '证书名称';
+
+  @override
+  String get clientCertificatesNameHint => '名称';
+
+  @override
+  String get clientCertificateFieldLabel => '客户端证书';
+
+  @override
+  String get clientCertificateNone => '无';
+
+  @override
+  String get clientCertificateMissing => '证书不存在';
+
+  @override
   String get networkProxyEnableLabel => '启动代理';
 
   @override
@@ -28385,6 +28448,69 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get settingsPageNetworkProxy => '网络代理';
+
+  @override
+  String get settingsPageClientCertificates => '客户端证书';
+
+  @override
+  String get clientCertificatesDescription =>
+      '导入包含证书及其私钥的 PKCS#12（.p12、.pfx）或 PEM 文件，然后在供应商的网络设置或 MCP 服务器中选择它。安装在系统设置中的证书无法被 Kelivo 使用。';
+
+  @override
+  String get clientCertificatesEmpty => '尚未导入客户端证书';
+
+  @override
+  String get clientCertificatesImport => '导入证书';
+
+  @override
+  String get clientCertificatesRename => '重命名';
+
+  @override
+  String get clientCertificatesDelete => '删除';
+
+  @override
+  String get clientCertificatesCancel => '取消';
+
+  @override
+  String get clientCertificatesSave => '保存';
+
+  @override
+  String get clientCertificatesDeleteTitle => '删除证书';
+
+  @override
+  String clientCertificatesDeleteMessage(String name) {
+    return '使用“$name”的供应商和 MCP 服务器将不再发送客户端证书。';
+  }
+
+  @override
+  String get clientCertificatesPasswordTitle => '证书密码';
+
+  @override
+  String get clientCertificatesPasswordHint => '密码';
+
+  @override
+  String get clientCertificatesPasswordSubmit => '解锁';
+
+  @override
+  String get clientCertificatesWrongPassword => '密码错误，或文件中不包含证书及其私钥';
+
+  @override
+  String get clientCertificatesReadFailed => '无法读取证书文件';
+
+  @override
+  String get clientCertificatesNameTitle => '证书名称';
+
+  @override
+  String get clientCertificatesNameHint => '名称';
+
+  @override
+  String get clientCertificateFieldLabel => '客户端证书';
+
+  @override
+  String get clientCertificateNone => '无';
+
+  @override
+  String get clientCertificateMissing => '证书不存在';
 
   @override
   String get networkProxyEnableLabel => '启动代理';
@@ -48942,6 +49068,69 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get settingsPageNetworkProxy => '網絡代理';
+
+  @override
+  String get settingsPageClientCertificates => '用戶端憑證';
+
+  @override
+  String get clientCertificatesDescription =>
+      '匯入包含憑證及其私密金鑰的 PKCS#12（.p12、.pfx）或 PEM 檔案，然後在供應商的網路設定或 MCP 伺服器中選擇它。安裝在系統設定中的憑證無法供 Kelivo 使用。';
+
+  @override
+  String get clientCertificatesEmpty => '尚未匯入用戶端憑證';
+
+  @override
+  String get clientCertificatesImport => '匯入憑證';
+
+  @override
+  String get clientCertificatesRename => '重新命名';
+
+  @override
+  String get clientCertificatesDelete => '刪除';
+
+  @override
+  String get clientCertificatesCancel => '取消';
+
+  @override
+  String get clientCertificatesSave => '儲存';
+
+  @override
+  String get clientCertificatesDeleteTitle => '刪除憑證';
+
+  @override
+  String clientCertificatesDeleteMessage(String name) {
+    return '使用「$name」的供應商和 MCP 伺服器將不再傳送用戶端憑證。';
+  }
+
+  @override
+  String get clientCertificatesPasswordTitle => '憑證密碼';
+
+  @override
+  String get clientCertificatesPasswordHint => '密碼';
+
+  @override
+  String get clientCertificatesPasswordSubmit => '解鎖';
+
+  @override
+  String get clientCertificatesWrongPassword => '密碼錯誤，或檔案中不包含憑證及其私密金鑰';
+
+  @override
+  String get clientCertificatesReadFailed => '無法讀取憑證檔案';
+
+  @override
+  String get clientCertificatesNameTitle => '憑證名稱';
+
+  @override
+  String get clientCertificatesNameHint => '名稱';
+
+  @override
+  String get clientCertificateFieldLabel => '用戶端憑證';
+
+  @override
+  String get clientCertificateNone => '無';
+
+  @override
+  String get clientCertificateMissing => '憑證不存在';
 
   @override
   String get networkProxyEnableLabel => '啟動代理';

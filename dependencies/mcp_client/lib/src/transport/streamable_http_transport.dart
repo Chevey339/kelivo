@@ -4,8 +4,10 @@ library;
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io' show HttpClient, SecurityContext;
 
 import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
 import 'package:meta/meta.dart';
 
 import '../../logger.dart';
@@ -28,6 +30,7 @@ class StreamableHttpTransportConfig {
   final int maxConcurrentRequests;
   final bool useHttp2;
   final bool terminateOnClose;
+  final SecurityContext? securityContext;
 
   const StreamableHttpTransportConfig({
     required this.baseUrl,
@@ -38,6 +41,7 @@ class StreamableHttpTransportConfig {
     this.maxConcurrentRequests = 10,
     this.useHttp2 = true,
     this.terminateOnClose = true,
+    this.securityContext,
   });
 }
 
@@ -96,6 +100,7 @@ class StreamableHttpClientTransport implements ClientTransport {
     bool? useHttp2,
     http.Client? httpClient,
     bool terminateOnClose = true,
+    SecurityContext? securityContext,
   }) async {
     final config = StreamableHttpTransportConfig(
       baseUrl: baseUrl,
@@ -105,8 +110,13 @@ class StreamableHttpClientTransport implements ClientTransport {
       maxConcurrentRequests: maxConcurrentRequests ?? 10,
       useHttp2: useHttp2 ?? true,
       terminateOnClose: terminateOnClose,
+      securityContext: securityContext,
     );
-    final client = httpClient ?? http.Client();
+    final client =
+        httpClient ??
+        (securityContext == null
+            ? http.Client()
+            : IOClient(HttpClient(context: securityContext)));
     final oauthClient =
         oauthConfig == null
             ? null
@@ -376,7 +386,7 @@ class StreamableHttpClientTransport implements ClientTransport {
   Future<void> _runGetStream() async {
     while (!_isClosed && _sessionId != null) {
       final done = Completer<void>();
-      final eventSource = EventSource();
+      final eventSource = EventSource(securityContext: config.securityContext);
       _getEventSource = eventSource;
       Object? streamError;
       try {

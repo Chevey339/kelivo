@@ -690,6 +690,7 @@ final class BusinessSettingsRouter {
             'proxyPort',
             'proxyUsername',
             'proxyPassword',
+            'clientCertificateId',
             'avatarType',
             'avatarValue',
             'balanceMode',
@@ -759,7 +760,7 @@ final class BusinessSettingsRouter {
           _validateKnownFields(
             kind,
             payload,
-            strings: const {'url'},
+            strings: const {'url', 'clientCertificateId'},
             maps: const {'headers'},
           );
         }
@@ -861,6 +862,14 @@ final class BusinessSettingsRouter {
           requiredStrings: const {'id', 'source', 'installedAt', 'updatedAt'},
           booleans: const {'enabled'},
           numbers: const {'useCount'},
+        );
+        return;
+      case BusinessEntityKind.clientCertificate:
+        _validateKnownFields(
+          kind,
+          payload,
+          requiredStrings: const {'id', 'name', 'data'},
+          strings: const {'password'},
         );
         return;
       case BusinessEntityKind.userProfileField:

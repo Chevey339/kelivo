@@ -3479,6 +3479,22 @@ class _DesktopProviderDetailPaneState extends State<DesktopProviderDetailPane> {
                               duration: const Duration(milliseconds: 180),
                               sizeCurve: Curves.easeOutCubic,
                             ),
+                            row(
+                              l10n.clientCertificateFieldLabel,
+                              ClientCertificateField(
+                                value: cfgNow.clientCertificateId,
+                                onChanged: (id) async {
+                                  final old = spWatch.getProviderConfig(
+                                    widget.providerKey,
+                                    defaultName: widget.displayName,
+                                  );
+                                  await spWatch.setProviderConfig(
+                                    widget.providerKey,
+                                    old.copyWith(clientCertificateId: id),
+                                  );
+                                },
+                              ),
+                            ),
                             const SizedBox(height: 16),
                             ProviderCustomRequestEditor(
                               key: ValueKey(

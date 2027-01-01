@@ -17,6 +17,7 @@ final class BackupContentFilter {
       return BackupCategory.assistants;
     }
     if (key.startsWith('provider') ||
+        key == 'client_certificates_v1' ||
         key == 'selected_model_v1' ||
         key == 'pinned_models_v1' ||
         key == BusinessKeyRegistry.subagentModelsKey ||

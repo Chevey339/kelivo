@@ -14,7 +14,10 @@ import 'package:Kelivo/theme/app_semantic_colors.dart';
 
 String encodeProviderConfig(ProviderConfig cfg) {
   if (cfg.isOAuth) {
-    final data = {'type': 'oauth', 'config': cfg.toJson()};
+    final data = {
+      'type': 'oauth',
+      'config': cfg.copyWith(clientCertificateId: null).toJson(),
+    };
     return 'ai-provider:v1:${base64Encode(utf8.encode(jsonEncode(data)))}';
   }
   String type;

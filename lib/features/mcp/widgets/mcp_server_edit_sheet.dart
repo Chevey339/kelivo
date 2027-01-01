@@ -6,6 +6,7 @@ import '../../../shared/widgets/ios_form_text_field.dart';
 import 'mcp_environment_picker.dart';
 import 'mcp_oauth_settings.dart';
 import 'mcp_workspace_binding_field.dart';
+import '../../settings/widgets/client_certificate_field.dart';
 import 'package:provider/provider.dart';
 import '../../../core/providers/settings_provider.dart';
 import 'dart:math' as math;
@@ -75,6 +76,7 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
   bool _followWorkspace = false;
   final List<_HeaderEntry> _env = [];
   final List<_HeaderEntry> _headers = [];
+  String? _clientCertificateId;
 
   @override
   void initState() {
@@ -98,6 +100,7 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
       _nameCtrl.text = server.name;
       _transport = server.transport;
       _urlCtrl.text = server.url;
+      _clientCertificateId = server.clientCertificateId;
       _cmdCtrl.text = server.command ?? '';
       _argsCtrl.text = StdioArguments.format(server.args);
       _cwdCtrl.text = server.workingDirectory ?? '';
@@ -327,6 +330,19 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
                   : 'http://localhost:3000',
             ),
             McpOAuthSettings(controller: _oauth),
+            const SizedBox(height: 16),
+            Text(
+              l10n.clientCertificateFieldLabel,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: AppFontWeights.semibold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            ClientCertificateField(
+              value: _clientCertificateId,
+              onChanged: (id) => setState(() => _clientCertificateId = id),
+            ),
             const SizedBox(height: 16),
             Text(
               l10n.mcpServerEditSheetCustomHeadersTitle,
@@ -616,6 +632,8 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
           transport: _transport,
           url: url,
           headers: headers,
+          clientCertificateId: _clientCertificateId,
+          clearClientCertificate: _clientCertificateId == null,
           oauthClient: oauthClient,
           clearOAuthClient: oauthClient == null,
           oauthRedirectUri: _oauth.redirectUri,
@@ -632,6 +650,7 @@ class _McpServerEditSheetState extends State<_McpServerEditSheet>
         transport: _transport,
         url: url,
         headers: headers,
+        clientCertificateId: _clientCertificateId,
         oauthClient: oauthClient,
         oauthRedirectUri: _oauth.redirectUri,
       );

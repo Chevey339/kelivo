@@ -8243,6 +8243,71 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPageNetworkProxy => 'Network Proxy';
 
   @override
+  String get settingsPageClientCertificates => 'Client Certificates';
+
+  @override
+  String get clientCertificatesDescription =>
+      'Import a PKCS#12 (.p12, .pfx) or PEM file that contains a certificate and its private key, then select it in a provider\'s network settings or in an MCP server. Certificates installed in the system settings are not available to Kelivo.';
+
+  @override
+  String get clientCertificatesEmpty => 'No client certificates imported';
+
+  @override
+  String get clientCertificatesImport => 'Import Certificate';
+
+  @override
+  String get clientCertificatesRename => 'Rename';
+
+  @override
+  String get clientCertificatesDelete => 'Delete';
+
+  @override
+  String get clientCertificatesCancel => 'Cancel';
+
+  @override
+  String get clientCertificatesSave => 'Save';
+
+  @override
+  String get clientCertificatesDeleteTitle => 'Delete Certificate';
+
+  @override
+  String clientCertificatesDeleteMessage(String name) {
+    return 'Providers and MCP servers that use \"$name\" will connect without a client certificate.';
+  }
+
+  @override
+  String get clientCertificatesPasswordTitle => 'Certificate Password';
+
+  @override
+  String get clientCertificatesPasswordHint => 'Password';
+
+  @override
+  String get clientCertificatesPasswordSubmit => 'Unlock';
+
+  @override
+  String get clientCertificatesWrongPassword =>
+      'Wrong password, or the file does not contain a certificate with its private key';
+
+  @override
+  String get clientCertificatesReadFailed =>
+      'The certificate file could not be read';
+
+  @override
+  String get clientCertificatesNameTitle => 'Certificate Name';
+
+  @override
+  String get clientCertificatesNameHint => 'Name';
+
+  @override
+  String get clientCertificateFieldLabel => 'Client Certificate';
+
+  @override
+  String get clientCertificateNone => 'None';
+
+  @override
+  String get clientCertificateMissing => 'Missing certificate';
+
+  @override
   String get networkProxyEnableLabel => 'Enable Proxy';
 
   @override

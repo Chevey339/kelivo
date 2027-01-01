@@ -13,6 +13,13 @@ export 'mcp_oauth_session.dart';
 
 enum McpOAuthFailureKind { authorizationRequired, transient, invalidResponse }
 
+final class McpOAuthServerClient {
+  const McpOAuthServerClient(this.server, this.create);
+
+  final Uri server;
+  final http.Client Function() create;
+}
+
 enum McpOAuthClientRegistrationSource { preRegistered, cimd, dcr }
 
 final class McpOAuthException implements Exception {
@@ -261,12 +268,14 @@ final class McpOAuthService {
     String serverUrl, {
     Map<String, String> headers = const {},
     List<String> wwwAuthenticate = const [],
+    McpOAuthServerClient? serverClient,
   }) async {
     try {
       await _cachedDiscovery(
         serverUrl,
         headers: headers,
         wwwAuthenticate: wwwAuthenticate,
+        serverClient: serverClient,
       );
     } catch (_) {
       // Authorization remains available so a foreground attempt can report
@@ -278,12 +287,14 @@ final class McpOAuthService {
     String serverUrl, {
     Map<String, String> headers = const {},
     List<String> wwwAuthenticate = const [],
+    McpOAuthServerClient? serverClient,
   }) async {
     try {
       await _cachedDiscovery(
         serverUrl,
         headers: headers,
         wwwAuthenticate: wwwAuthenticate,
+        serverClient: serverClient,
       );
       return true;
     } catch (_) {
@@ -295,6 +306,7 @@ final class McpOAuthService {
     String serverUrl, {
     Map<String, String> headers = const {},
     List<String> wwwAuthenticate = const [],
+    McpOAuthServerClient? serverClient,
   }) async {
     final server = _requireServerUri(serverUrl, label: 'MCP server URL');
     final deadline = DateTime.now().add(_requestTimeout);
@@ -310,6 +322,7 @@ final class McpOAuthService {
           },
           operation: 'MCP OAuth probe',
           deadline: deadline,
+          serverClient: serverClient,
         );
         if (probe.statusCode == 401) {
           final challenge = probe.headers['www-authenticate'];
@@ -363,6 +376,7 @@ final class McpOAuthService {
             'Accept': 'application/json',
           },
           operation: 'protected resource metadata request',
+          serverClient: serverClient,
           deadline: deadline,
           discoveredTarget: !_sameOrigin(server, candidate.metadataUri),
         );
@@ -470,6 +484,7 @@ final class McpOAuthService {
             operation: 'authorization server metadata request',
             deadline: deadline,
             discoveredTarget: true,
+            serverClient: serverClient,
           );
           if (response.statusCode < 200 || response.statusCode >= 300) continue;
           final decoded = jsonDecode(response.body);
@@ -584,6 +599,7 @@ final class McpOAuthService {
     McpOAuthSession? session,
     Future<void> Function(McpOAuthClientRegistration registration)?
     onClientRegistered,
+    McpOAuthServerClient? serverClient,
   }) async {
     final attempt = session ?? McpOAuthSession();
     OAuthCallback? callback;
@@ -599,6 +615,7 @@ final class McpOAuthService {
           serverUrl,
           headers: headers,
           wwwAuthenticate: wwwAuthenticate,
+          serverClient: serverClient,
         ),
       );
       final verifier = oauthRandomString(32);
@@ -647,6 +664,7 @@ final class McpOAuthService {
           redirectUri: callback.redirectUri,
           clientName: serverName.trim().isEmpty ? 'Kelivo' : serverName.trim(),
           scopes: scopes,
+          serverClient: serverClient,
         ),
       );
       _validateClientRegistration(registration);
@@ -762,6 +780,7 @@ final class McpOAuthService {
             },
             registration: registration,
             session: attempt,
+            serverClient: serverClient,
           ),
         );
       } on McpOAuthException catch (error) {
@@ -821,7 +840,10 @@ final class McpOAuthService {
     }
   }
 
-  Future<McpOAuthState> refresh(McpOAuthState state) async {
+  Future<McpOAuthState> refresh(
+    McpOAuthState state, {
+    McpOAuthServerClient? serverClient,
+  }) async {
     final refreshToken = state.refreshToken;
     if (refreshToken == null || refreshToken.isEmpty) {
       throw const McpOAuthException(
@@ -847,6 +869,7 @@ final class McpOAuthService {
         if (state.scope?.isNotEmpty == true) 'scope': state.scope!,
       },
       registration: registration,
+      serverClient: serverClient,
     );
     return McpOAuthState(
       clientId: state.clientId,
@@ -873,6 +896,7 @@ final class McpOAuthService {
     required Uri redirectUri,
     required String clientName,
     required List<String> scopes,
+    McpOAuthServerClient? serverClient,
   }) async {
     final endpoint = discovery.registrationEndpoint;
     if (endpoint == null) {
@@ -881,16 +905,21 @@ final class McpOAuthService {
           : 'configure a pre-registered client ID; the authorization server does not support dynamic client registration';
       throw McpOAuthException(message);
     }
-    final response = await _postJson(endpoint, {
-      'client_name': clientName,
-      'client_uri': 'https://github.com/Chevey339/kelivo',
-      'redirect_uris': [redirectUri.toString()],
-      'grant_types': ['authorization_code', 'refresh_token'],
-      'response_types': ['code'],
-      'token_endpoint_auth_method': 'none',
-      'application_type': 'native',
-      if (scopes.isNotEmpty) 'scope': scopes.join(' '),
-    }, operation: 'client registration');
+    final response = await _postJson(
+      endpoint,
+      {
+        'client_name': clientName,
+        'client_uri': 'https://github.com/Chevey339/kelivo',
+        'redirect_uris': [redirectUri.toString()],
+        'grant_types': ['authorization_code', 'refresh_token'],
+        'response_types': ['code'],
+        'token_endpoint_auth_method': 'none',
+        'application_type': 'native',
+        if (scopes.isNotEmpty) 'scope': scopes.join(' '),
+      },
+      operation: 'client registration',
+      serverClient: serverClient,
+    );
     final registration = _decodeSuccessfulJson(
       response,
       operation: 'client registration',
@@ -916,6 +945,7 @@ final class McpOAuthService {
     String serverUrl, {
     required Map<String, String> headers,
     required List<String> wwwAuthenticate,
+    McpOAuthServerClient? serverClient,
   }) {
     final key = _discoveryCacheKey(serverUrl, headers, wwwAuthenticate);
     final existing = _discoveryCache[key];
@@ -925,6 +955,7 @@ final class McpOAuthService {
       serverUrl,
       headers: headers,
       wwwAuthenticate: wwwAuthenticate,
+      serverClient: serverClient,
     );
     _discoveryCache[key] = future;
     unawaited(
@@ -945,6 +976,7 @@ final class McpOAuthService {
     required Uri redirectUri,
     required String clientName,
     required List<String> scopes,
+    McpOAuthServerClient? serverClient,
   }) {
     final key = _dynamicRegistrationCacheKey(discovery, redirectUri, scopes);
     final existing = _dynamicRegistrationCache[key];
@@ -957,6 +989,7 @@ final class McpOAuthService {
       redirectUri: redirectUri,
       clientName: clientName,
       scopes: scopes,
+      serverClient: serverClient,
     );
     _dynamicRegistrationCache[key] = future;
     unawaited(
@@ -1003,6 +1036,7 @@ final class McpOAuthService {
     Map<String, String> form, {
     required McpOAuthClientRegistration registration,
     McpOAuthSession? session,
+    McpOAuthServerClient? serverClient,
   }) async {
     session?.check();
     final body = Map<String, String>.of(form);
@@ -1027,6 +1061,7 @@ final class McpOAuthService {
       headers: headers,
       operation: 'token request',
       session: session,
+      serverClient: serverClient,
     );
     final token = _decodeSuccessfulJson(response, operation: 'token request');
     if (token['access_token'] is! String ||
@@ -1142,6 +1177,7 @@ final class McpOAuthService {
     required String operation,
     DateTime? deadline,
     bool discoveredTarget = false,
+    McpOAuthServerClient? serverClient,
   }) => _send(
     'GET',
     uri,
@@ -1149,12 +1185,14 @@ final class McpOAuthService {
     operation: operation,
     deadline: deadline,
     discoveredTarget: discoveredTarget,
+    serverClient: serverClient,
   );
 
   Future<http.Response> _postJson(
     Uri uri,
     Map<String, dynamic> body, {
     required String operation,
+    McpOAuthServerClient? serverClient,
   }) => _send(
     'POST',
     uri,
@@ -1165,6 +1203,7 @@ final class McpOAuthService {
     body: jsonEncode(body),
     operation: operation,
     discoveredTarget: true,
+    serverClient: serverClient,
   );
 
   Future<http.Response> _postForm(
@@ -1173,6 +1212,7 @@ final class McpOAuthService {
     required Map<String, String> headers,
     required String operation,
     McpOAuthSession? session,
+    McpOAuthServerClient? serverClient,
   }) => _send(
     'POST',
     uri,
@@ -1188,6 +1228,7 @@ final class McpOAuthService {
     discoveredTarget: true,
     freshConnection: true,
     session: session,
+    serverClient: serverClient,
   );
 
   Future<http.Response> _send(
@@ -1200,6 +1241,7 @@ final class McpOAuthService {
     bool discoveredTarget = false,
     bool freshConnection = false,
     McpOAuthSession? session,
+    McpOAuthServerClient? serverClient,
   }) async {
     session?.check();
     if (discoveredTarget && _validateDiscoveredHosts) {
@@ -1236,7 +1278,10 @@ final class McpOAuthService {
 
     http.Client? oneShotClient;
     Future<http.Response> perform() async {
-      final client = freshConnection && _ownsHttpClients
+      final client =
+          serverClient != null && _sameOrigin(uri, serverClient.server)
+          ? oneShotClient = serverClient.create()
+          : freshConnection && _ownsHttpClients
           ? oneShotClient = createMcpOAuthDiscoveryHttpClient()
           : (discoveredTarget ? _discoveryHttpClient : _httpClient);
       try {

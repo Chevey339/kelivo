@@ -2,12 +2,13 @@ import 'package:dio/dio.dart' show CancelToken;
 import 'package:http/http.dart' as http;
 
 import '../../providers/settings_provider.dart';
+import 'client_certificates.dart';
 import 'dio_http_client.dart';
 
 export 'dio_http_client.dart' show HttpLogMode;
 
 /// HTTP client for requests to [config]'s endpoint, routed through the
-/// provider's proxy when one is configured.
+/// provider's proxy and presenting its client certificate when configured.
 http.Client providerHttpClient(
   ProviderConfig config, {
   CancelToken? cancelToken,
@@ -15,6 +16,10 @@ http.Client providerHttpClient(
   HttpLogMode logMode = HttpLogMode.standard,
   void Function(http.BaseRequest)? onRequestDispatched,
 }) {
+  final certificateId = config.clientCertificateId;
+  final securityContext = certificateId == null
+      ? null
+      : () => ClientCertificates.contextFor(certificateId);
   final host = (config.proxyHost ?? '').trim();
   final port = (config.proxyPort ?? '').trim();
   if (config.proxyEnabled == true && host.isNotEmpty && port.isNotEmpty) {
@@ -33,6 +38,7 @@ http.Client providerHttpClient(
       timeout: timeout,
       logMode: logMode,
       onRequestDispatched: onRequestDispatched,
+      securityContext: securityContext,
     );
   }
   return DioHttpClient(
@@ -40,5 +46,6 @@ http.Client providerHttpClient(
     timeout: timeout,
     logMode: logMode,
     onRequestDispatched: onRequestDispatched,
+    securityContext: securityContext,
   );
 }

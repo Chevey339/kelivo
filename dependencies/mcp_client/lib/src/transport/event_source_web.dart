@@ -18,7 +18,7 @@ class EventSource implements stub.EventSource {
   http.StreamedResponse? _response;
   final SseParser _parser = SseParser();
 
-  EventSource();
+  EventSource({Object? securityContext});
 
   @override
   bool get isConnected => _isConnected;

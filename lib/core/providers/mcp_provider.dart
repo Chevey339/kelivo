@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:collection/collection.dart';
+import 'package:http/io_client.dart';
 import 'package:mcp_client/mcp_client.dart' as mcp;
 import '../database/business_preferences.dart';
 import '../services/mcp/kelivo_fetch/kelivo_fetch_server.dart';
 import '../services/mcp/mcp_oauth_service.dart';
+import '../services/network/client_certificates.dart';
 import '../services/mcp/stdio_command_resolver.dart';
 import '../services/mcp/workspace_stdio_transport.dart';
 import '../services/mcp/workspace_stdio_command.dart';
@@ -181,6 +183,7 @@ class McpServerConfig {
   final String url; // SSE endpoint or HTTP base URL
   final List<McpToolConfig> tools;
   final Map<String, String> headers; // custom HTTP headers
+  final String? clientCertificateId;
   final McpOAuthState? oauth;
   final McpOAuthClientRegistration? oauthClient;
   final String? oauthRedirectUri;
@@ -212,6 +215,7 @@ class McpServerConfig {
     this.url = '',
     this.tools = const [],
     this.headers = const {},
+    String? clientCertificateId,
     this.oauth,
     this.oauthClient,
     this.oauthRedirectUri,
@@ -225,6 +229,11 @@ class McpServerConfig {
   }) : toolPreferencesOnly =
            toolPreferencesOnly ||
            (transport == McpTransportType.stdio && followConversationWorkspace),
+       clientCertificateId =
+           transport == McpTransportType.sse ||
+               transport == McpTransportType.http
+           ? clientCertificateId
+           : null,
        followConversationWorkspace =
            transport == McpTransportType.stdio && followConversationWorkspace,
        workspaceId =
@@ -240,6 +249,8 @@ class McpServerConfig {
     String? url,
     List<McpToolConfig>? tools,
     Map<String, String>? headers,
+    String? clientCertificateId,
+    bool clearClientCertificate = false,
     McpOAuthState? oauth,
     McpOAuthClientRegistration? oauthClient,
     String? oauthRedirectUri,
@@ -264,6 +275,9 @@ class McpServerConfig {
     tools: tools ?? this.tools,
     toolPreferencesOnly: toolPreferencesOnly ?? this.toolPreferencesOnly,
     headers: headers ?? this.headers,
+    clientCertificateId: clearClientCertificate
+        ? null
+        : (clientCertificateId ?? this.clientCertificateId),
     oauth: clearOAuth ? null : (oauth ?? this.oauth),
     oauthClient: clearOAuthClient ? null : (oauthClient ?? this.oauthClient),
     oauthRedirectUri: clearOAuthRedirectUri
@@ -306,6 +320,7 @@ class McpServerConfig {
     if (transport != McpTransportType.stdio &&
         transport != McpTransportType.inmemory)
       'headers': headers,
+    if (clientCertificateId != null) 'clientCertificateId': clientCertificateId,
     if (transport != McpTransportType.stdio &&
         transport != McpTransportType.inmemory &&
         includeRuntime &&
@@ -395,6 +410,7 @@ class McpServerConfig {
               (k, v) => MapEntry(k.toString(), v.toString()),
             )) ??
             const {},
+        clientCertificateId: json['clientCertificateId'] as String?,
         oauth: _oauthMatchesServer(oauth, url) ? oauth : null,
         oauthClient: oauthClient,
         oauthRedirectUri: json['oauthRedirectUri'] as String?,
@@ -766,6 +782,8 @@ class McpProvider extends ChangeNotifier {
                 s.transport != McpTransportType.inmemory &&
                 s.headers.isNotEmpty)
               'headers': s.headers,
+            if (s.clientCertificateId != null)
+              'clientCertificateId': s.clientCertificateId,
             if (s.transport != McpTransportType.stdio &&
                 s.transport != McpTransportType.inmemory &&
                 s.oauthClient != null)
@@ -939,6 +957,7 @@ class McpProvider extends ChangeNotifier {
               transport: transport,
               url: serverUrl,
               headers: headers,
+              clientCertificateId: cfg['clientCertificateId'] as String?,
               oauth: oauth,
               oauthClient: oauthClient,
               oauthRedirectUri: cfg['oauthRedirectUri'] as String?,
@@ -1119,6 +1138,7 @@ class McpProvider extends ChangeNotifier {
     required McpTransportType transport,
     String url = '',
     Map<String, String> headers = const {},
+    String? clientCertificateId,
     McpOAuthState? oauth,
     McpOAuthClientRegistration? oauthClient,
     String? oauthRedirectUri,
@@ -1137,6 +1157,7 @@ class McpProvider extends ChangeNotifier {
       transport: transport,
       url: url.trim(),
       headers: headers,
+      clientCertificateId: clientCertificateId,
       oauth: oauth,
       oauthClient: oauthClient,
       oauthRedirectUri: oauthRedirectUri,
@@ -1435,6 +1456,16 @@ class McpProvider extends ChangeNotifier {
     );
   }
 
+  Future<void> clearClientCertificate(String certificateId) async {
+    for (final server in servers) {
+      if (server.clientCertificateId != certificateId) continue;
+      await updateServerMetadata(
+        server.copyWith(clearClientCertificate: true),
+        waitForDisconnect: false,
+      );
+    }
+  }
+
   Future<void> restoreServer(
     McpServerConfig server,
     McpServerPresentation presentation,
@@ -1637,6 +1668,7 @@ class McpProvider extends ChangeNotifier {
             ? null
             : Uri.parse(server.oauthRedirectUri!),
         session: session,
+        serverClient: _oauthServerClient(server),
         onClientRegistered: (registration) => _persistOAuthRegistration(
           server,
           state,
@@ -1860,7 +1892,10 @@ class McpProvider extends ChangeNotifier {
             return latestOAuth;
           }
           final generation = state.generation;
-          final refreshed = await _oauthService.refresh(latestOAuth);
+          final refreshed = await _oauthService.refresh(
+            latestOAuth,
+            serverClient: _oauthServerClient(server),
+          );
           final persisted = await _persistOAuthState(
             server.id,
             refreshed,
@@ -2174,6 +2209,16 @@ class McpProvider extends ChangeNotifier {
     }
   }
 
+  McpOAuthServerClient? _oauthServerClient(McpServerConfig server) {
+    final id = server.clientCertificateId;
+    final uri = Uri.tryParse(server.url);
+    if (id == null || uri == null) return null;
+    return McpOAuthServerClient(
+      uri,
+      () => IOClient(HttpClient(context: ClientCertificates.contextFor(id))),
+    );
+  }
+
   Future<mcp.TransportConfig> _transportConfig(McpServerConfig server) async {
     final effectiveHeaders = Map<String, String>.of(server.headers);
     if (server.oauth != null &&
@@ -2181,8 +2226,15 @@ class McpProvider extends ChangeNotifier {
       effectiveHeaders['Authorization'] = server.oauth!.authorizationHeader;
     }
     final headers = effectiveHeaders.isEmpty ? null : effectiveHeaders;
+    final securityContext = ClientCertificates.contextFor(
+      server.clientCertificateId,
+    );
     if (server.transport == McpTransportType.sse) {
-      return mcp.TransportConfig.sse(serverUrl: server.url, headers: headers);
+      return mcp.TransportConfig.sse(
+        serverUrl: server.url,
+        headers: headers,
+        securityContext: securityContext,
+      );
     }
     if (server.transport == McpTransportType.http) {
       return mcp.TransportConfig.streamableHttp(
@@ -2190,6 +2242,7 @@ class McpProvider extends ChangeNotifier {
         headers: headers,
         timeout: _requestTimeout,
         terminateOnClose: false,
+        securityContext: securityContext,
       );
     }
     if (!_isDesktopPlatform()) {
@@ -2250,6 +2303,7 @@ class McpProvider extends ChangeNotifier {
           server.url,
           headers: server.headers,
           wwwAuthenticate: challenges,
+          serverClient: _oauthServerClient(server),
         ),
       );
     }
@@ -2355,7 +2409,10 @@ class McpProvider extends ChangeNotifier {
           final latestOAuth = latest?.oauth;
           if (latestOAuth?.refreshToken?.isNotEmpty != true) return latestOAuth;
           final generation = state.generation;
-          final refreshed = await _oauthService.refresh(latestOAuth!);
+          final refreshed = await _oauthService.refresh(
+            latestOAuth!,
+            serverClient: _oauthServerClient(server),
+          );
           final persisted = await _persistOAuthState(
             server.id,
             refreshed,

@@ -436,6 +436,7 @@ class OllamaModelService {
             config.proxyPort,
             config.proxyUsername,
             config.proxyPassword,
+            config.clientCertificateId,
           ]),
         ),
       )

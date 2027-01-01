@@ -24,6 +24,6 @@ abstract class EventSource {
   void close();
 
   /// Factory constructor that throws an error
-  factory EventSource() =>
+  factory EventSource({Object? securityContext}) =>
       throw UnsupportedError('EventSource is not supported on this platform');
 }

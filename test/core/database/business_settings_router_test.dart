@@ -742,6 +742,14 @@ void main() {
             'updatedAt': 1786012880106000,
           },
         ]),
+        'client_certificates_v1': jsonEncode([
+          {
+            'id': 'certificate-1',
+            'name': 'Client',
+            'data': 'AAEC',
+            'password': 'secret',
+          },
+        ]),
       });
 
       for (final kind in BusinessEntityKind.values) {

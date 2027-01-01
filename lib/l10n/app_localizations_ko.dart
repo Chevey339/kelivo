@@ -8010,6 +8010,70 @@ class AppLocalizationsKo extends AppLocalizations {
   String get settingsPageNetworkProxy => '네트워크 프록시';
 
   @override
+  String get settingsPageClientCertificates => '클라이언트 인증서';
+
+  @override
+  String get clientCertificatesDescription =>
+      '인증서와 개인 키가 포함된 PKCS#12(.p12, .pfx) 또는 PEM 파일을 가져온 다음 공급자의 네트워크 설정이나 MCP 서버에서 선택하세요. 시스템 설정에 설치된 인증서는 Kelivo에서 사용할 수 없습니다.';
+
+  @override
+  String get clientCertificatesEmpty => '가져온 클라이언트 인증서가 없습니다';
+
+  @override
+  String get clientCertificatesImport => '인증서 가져오기';
+
+  @override
+  String get clientCertificatesRename => '이름 변경';
+
+  @override
+  String get clientCertificatesDelete => '삭제';
+
+  @override
+  String get clientCertificatesCancel => '취소';
+
+  @override
+  String get clientCertificatesSave => '저장';
+
+  @override
+  String get clientCertificatesDeleteTitle => '인증서 삭제';
+
+  @override
+  String clientCertificatesDeleteMessage(String name) {
+    return '\"$name\"을(를) 사용하는 공급자와 MCP 서버는 클라이언트 인증서 없이 연결됩니다.';
+  }
+
+  @override
+  String get clientCertificatesPasswordTitle => '인증서 비밀번호';
+
+  @override
+  String get clientCertificatesPasswordHint => '비밀번호';
+
+  @override
+  String get clientCertificatesPasswordSubmit => '잠금 해제';
+
+  @override
+  String get clientCertificatesWrongPassword =>
+      '비밀번호가 틀렸거나 파일에 인증서와 개인 키가 포함되어 있지 않습니다';
+
+  @override
+  String get clientCertificatesReadFailed => '인증서 파일을 읽을 수 없습니다';
+
+  @override
+  String get clientCertificatesNameTitle => '인증서 이름';
+
+  @override
+  String get clientCertificatesNameHint => '이름';
+
+  @override
+  String get clientCertificateFieldLabel => '클라이언트 인증서';
+
+  @override
+  String get clientCertificateNone => '없음';
+
+  @override
+  String get clientCertificateMissing => '인증서를 찾을 수 없음';
+
+  @override
   String get networkProxyEnableLabel => '프록시 활성화';
 
   @override

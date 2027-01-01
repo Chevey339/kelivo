@@ -8369,6 +8369,72 @@ class AppLocalizationsRu extends AppLocalizations {
   String get settingsPageNetworkProxy => 'Сетевой прокси';
 
   @override
+  String get settingsPageClientCertificates => 'Клиентские сертификаты';
+
+  @override
+  String get clientCertificatesDescription =>
+      'Импортируйте файл PKCS#12 (.p12, .pfx) или PEM, содержащий сертификат и его закрытый ключ, затем выберите его в сетевых настройках провайдера или в MCP-сервере. Сертификаты, установленные в системных настройках, недоступны для Kelivo.';
+
+  @override
+  String get clientCertificatesEmpty =>
+      'Клиентские сертификаты не импортированы';
+
+  @override
+  String get clientCertificatesImport => 'Импортировать сертификат';
+
+  @override
+  String get clientCertificatesRename => 'Переименовать';
+
+  @override
+  String get clientCertificatesDelete => 'Удалить';
+
+  @override
+  String get clientCertificatesCancel => 'Отмена';
+
+  @override
+  String get clientCertificatesSave => 'Сохранить';
+
+  @override
+  String get clientCertificatesDeleteTitle => 'Удалить сертификат';
+
+  @override
+  String clientCertificatesDeleteMessage(String name) {
+    return 'Провайдеры и MCP-серверы, использующие «$name», будут подключаться без клиентского сертификата.';
+  }
+
+  @override
+  String get clientCertificatesPasswordTitle => 'Пароль сертификата';
+
+  @override
+  String get clientCertificatesPasswordHint => 'Пароль';
+
+  @override
+  String get clientCertificatesPasswordSubmit => 'Разблокировать';
+
+  @override
+  String get clientCertificatesWrongPassword =>
+      'Неверный пароль, или файл не содержит сертификат с закрытым ключом';
+
+  @override
+  String get clientCertificatesReadFailed =>
+      'Не удалось прочитать файл сертификата';
+
+  @override
+  String get clientCertificatesNameTitle => 'Название сертификата';
+
+  @override
+  String get clientCertificatesNameHint => 'Название';
+
+  @override
+  String get clientCertificateFieldLabel => 'Клиентский сертификат';
+
+  @override
+  String get clientCertificateNone => 'Нет';
+
+  @override
+  String get clientCertificateMissing => 'Сертификат не найден';
+
+  @override
   String get networkProxyEnableLabel => 'Включить прокси';
 
   @override

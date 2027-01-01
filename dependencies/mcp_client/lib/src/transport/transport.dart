@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io' show Process, HttpClient, HttpClientRequest;
+import 'dart:io' show Process, HttpClient, HttpClientRequest, SecurityContext;
 
 import '../../logger.dart';
 import '../models/models.dart';
@@ -257,19 +257,25 @@ class SseClientTransport implements ClientTransport {
   final Map<String, String>? headers;
   final _messageController = StreamController<dynamic>.broadcast();
   final _closeCompleter = Completer<void>();
-  final EventSource _eventSource = EventSource();
-  final HttpClient _httpClient = HttpClient();
+  final EventSource _eventSource;
+  final HttpClient _httpClient;
   String? _messageEndpoint;
   StreamSubscription? _subscription;
   bool _isClosed = false;
 
   // Private constructor
-  SseClientTransport._internal({required this.serverUrl, this.headers});
+  SseClientTransport._internal({
+    required this.serverUrl,
+    this.headers,
+    SecurityContext? securityContext,
+  }) : _eventSource = EventSource(securityContext: securityContext),
+       _httpClient = HttpClient(context: securityContext);
 
   // Factory method for creation
   static Future<SseClientTransport> create({
     required String serverUrl,
     Map<String, String>? headers,
+    SecurityContext? securityContext,
   }) async {
     final safeHeaders =
         headers == null
@@ -289,6 +295,7 @@ class SseClientTransport implements ClientTransport {
     final transport = SseClientTransport._internal(
       serverUrl: serverUrl,
       headers: safeHeaders,
+      securityContext: securityContext,
     );
 
     try {

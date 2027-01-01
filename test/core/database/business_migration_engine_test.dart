@@ -321,6 +321,10 @@ void main() {
                       'installedAt': '2026-09-08T00:00:00Z',
                       'updatedAt': '2026-09-08T00:00:00Z',
                     },
+                    if (kind == BusinessEntityKind.clientCertificate) ...{
+                      'name': 'Client',
+                      'data': 'AAEC',
+                    },
                     'opaque': kind.name,
                   },
               ]),

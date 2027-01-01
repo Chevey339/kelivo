@@ -14749,6 +14749,126 @@ abstract class AppLocalizations {
   /// **'Network Proxy'**
   String get settingsPageNetworkProxy;
 
+  /// Settings menu item and page title for managing imported TLS client certificates (mutual TLS identities).
+  ///
+  /// In en, this message translates to:
+  /// **'Client Certificates'**
+  String get settingsPageClientCertificates;
+
+  /// Explanation at the top of the client certificates page. PKCS#12 and PEM are file formats; .p12, .pfx and .pem are file extensions and stay untranslated. "System settings" means the operating system's certificate store, for example iOS Settings profiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import a PKCS#12 (.p12, .pfx) or PEM file that contains a certificate and its private key, then select it in a provider\'s network settings or in an MCP server. Certificates installed in the system settings are not available to Kelivo.'**
+  String get clientCertificatesDescription;
+
+  /// Placeholder shown in the client certificates list when nothing has been imported yet.
+  ///
+  /// In en, this message translates to:
+  /// **'No client certificates imported'**
+  String get clientCertificatesEmpty;
+
+  /// Button on the client certificates page, and the last entry of the certificate picker, that opens a file picker to import a certificate file.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Certificate'**
+  String get clientCertificatesImport;
+
+  /// Tooltip of the button that renames an imported client certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get clientCertificatesRename;
+
+  /// Tooltip of the button that deletes an imported client certificate, and the confirm button of the delete dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get clientCertificatesDelete;
+
+  /// Cancel button in the client certificate password, name and delete dialogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get clientCertificatesCancel;
+
+  /// Confirm button of the dialog that names or renames a client certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get clientCertificatesSave;
+
+  /// Title of the confirmation dialog shown before deleting an imported client certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Certificate'**
+  String get clientCertificatesDeleteTitle;
+
+  /// Body of the delete confirmation dialog. {name} is the user-chosen name of the certificate being deleted.
+  ///
+  /// In en, this message translates to:
+  /// **'Providers and MCP servers that use \"{name}\" will connect without a client certificate.'**
+  String clientCertificatesDeleteMessage(String name);
+
+  /// Title of the dialog that asks for the password protecting the imported certificate file or its private key.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate Password'**
+  String get clientCertificatesPasswordTitle;
+
+  /// Hint text of the password field in the certificate password dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Password'**
+  String get clientCertificatesPasswordHint;
+
+  /// Confirm button of the certificate password dialog; it decrypts the certificate file with the entered password.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlock'**
+  String get clientCertificatesPasswordSubmit;
+
+  /// Error message shown after a certificate file could not be opened with the entered password.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong password, or the file does not contain a certificate with its private key'**
+  String get clientCertificatesWrongPassword;
+
+  /// Error message shown when the selected certificate file cannot be read from disk.
+  ///
+  /// In en, this message translates to:
+  /// **'The certificate file could not be read'**
+  String get clientCertificatesReadFailed;
+
+  /// Title of the dialog that asks for a display name when importing or renaming a client certificate.
+  ///
+  /// In en, this message translates to:
+  /// **'Certificate Name'**
+  String get clientCertificatesNameTitle;
+
+  /// Hint text of the name field in the certificate name dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get clientCertificatesNameHint;
+
+  /// Label of the picker in provider network settings and the MCP server editor that selects which imported client certificate the connection presents.
+  ///
+  /// In en, this message translates to:
+  /// **'Client Certificate'**
+  String get clientCertificateFieldLabel;
+
+  /// Picker option and displayed value meaning that no client certificate is presented.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get clientCertificateNone;
+
+  /// Displayed value of the client certificate picker when the selected certificate no longer exists on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Missing certificate'**
+  String get clientCertificateMissing;
+
   /// Label for the switch that turns the proxy on or off.
   ///
   /// In en, this message translates to:

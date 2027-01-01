@@ -8,6 +8,7 @@ import 'package:Kelivo/core/providers/mcp_provider.dart';
 import 'package:Kelivo/core/providers/environment_provider.dart';
 import 'package:Kelivo/core/models/environment_variable.dart';
 import 'package:Kelivo/core/services/mcp/stdio_arguments.dart';
+import 'package:Kelivo/core/services/network/client_certificates.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
 import 'package:Kelivo/core/providers/workspace_provider.dart';
 import 'package:Kelivo/core/services/workspace/workspace_runtime.dart';
@@ -19,9 +20,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import '../../../support/business_test_harness.dart';
+import '../../../support/client_certificate_fixtures.dart';
 import '../../../support/fake_workspace_runtime.dart';
 
 void main() {
+  tearDown(() => ClientCertificates.replaceAll(const []));
+
   for (final desktop in [false, true]) {
     for (final creating in [false, true]) {
       testWidgets(
@@ -59,6 +63,9 @@ void main() {
               ),
               'Draft server',
             );
+            await tester.ensureVisible(find.byType(IosSwitch).first);
+            await tester.pumpAndSettle();
+            await tester.tap(find.byType(IosSwitch).first);
             final url = find.byWidgetPredicate(
               (w) =>
                   w is TextField &&
@@ -67,9 +74,6 @@ void main() {
             await tester.ensureVisible(url);
             await tester.pumpAndSettle();
             await tester.enterText(url, 'https://mcp.example.com/mcp');
-            await tester.ensureVisible(find.byType(IosSwitch).first);
-            await tester.pumpAndSettle();
-            await tester.tap(find.byType(IosSwitch).first);
           }
           await tester.tap(find.text('Save').hitTestable());
           for (var i = 0; i < 6; i++) {
@@ -132,6 +136,51 @@ void main() {
   }
 
   for (final desktop in [false, true]) {
+    testWidgets(
+      'a remote server saves and clears its client certificate (${desktop ? 'desktop' : 'mobile'})',
+      (tester) async {
+        final provider = await _openEditor(
+          tester,
+          [],
+          desktop: desktop,
+          size: desktop ? const Size(960, 720) : const Size(390, 844),
+          remoteConfig: _remoteOAuthConfig,
+          withCertificate: true,
+        );
+        Future<void> choose(String current, String next) async {
+          await tester.scrollUntilVisible(
+            find.text(current),
+            200,
+            scrollable: find
+                .descendant(
+                  of: find.byType(ListView).last,
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(current));
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(next).last);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text('Save'));
+          await tester.pumpAndSettle();
+        }
+
+        await choose('None', 'Test client');
+        expect(provider.getById('guest')!.clientCertificateId, 'gateway');
+        expect(provider.getById('guest')!.oauth!.accessToken, 'existing-token');
+
+        await tester.tap(find.text('Open'));
+        await tester.pumpAndSettle();
+        await choose('Test client', 'None');
+        expect(provider.getById('guest')!.clientCertificateId, isNull);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(
+        desktop ? TargetPlatform.macOS : TargetPlatform.android,
+      ),
+    );
     testWidgets(
       'OAuth settings preserve login on rename and clear it on client change (${desktop ? 'desktop' : 'mobile'})',
       (tester) async {
@@ -502,12 +551,17 @@ Future<McpProvider> _openEditor(
   Brightness brightness = Brightness.light,
   Size size = const Size(600, 1600),
   Map<String, Object?>? remoteConfig,
+  bool withCertificate = false,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final harness = await createBusinessTestHarness();
   final settings = SettingsProvider(harness.preferences);
+  if (withCertificate) {
+    await settings.loaded;
+    await settings.addClientCertificate(fixtureCertificate('gateway'));
+  }
   final env = EnvironmentProvider(preferences: harness.preferences);
   await env.loaded;
   await env.saveVariable(

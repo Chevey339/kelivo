@@ -5,6 +5,7 @@ import '../../../core/providers/settings_provider.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ios_switch.dart';
 import '../../../shared/widgets/ios_tactile.dart';
+import '../../settings/widgets/client_certificate_field.dart';
 import 'package:Kelivo/theme/app_font_weights.dart';
 import 'package:Kelivo/theme/app_semantic_colors.dart';
 
@@ -143,8 +144,35 @@ class _ProviderNetworkPageState extends State<ProviderNetworkPage> {
               ),
             ),
           ],
+          const SizedBox(height: 20),
+          _inputRow(
+            context,
+            label: l10n.clientCertificateFieldLabel,
+            child: ClientCertificateField(
+              value: context
+                  .watch<SettingsProvider>()
+                  .getProviderConfig(
+                    widget.providerKey,
+                    defaultName: widget.providerDisplayName,
+                  )
+                  .clientCertificateId,
+              onChanged: _saveClientCertificate,
+            ),
+          ),
         ],
       ),
+    );
+  }
+
+  Future<void> _saveClientCertificate(String? id) async {
+    final settings = context.read<SettingsProvider>();
+    final old = settings.getProviderConfig(
+      widget.providerKey,
+      defaultName: widget.providerDisplayName,
+    );
+    await settings.setProviderConfig(
+      widget.providerKey,
+      old.copyWith(clientCertificateId: id),
     );
   }
 

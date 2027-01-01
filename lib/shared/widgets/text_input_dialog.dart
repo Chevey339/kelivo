@@ -17,6 +17,7 @@ class TextInputDialog extends StatefulWidget {
     this.invalidMessage,
     this.cancelLabel,
     this.keyboardType,
+    this.secret = false,
   });
   final String title;
   final String hint;
@@ -25,6 +26,7 @@ class TextInputDialog extends StatefulWidget {
   final String? invalidMessage;
   final String? cancelLabel;
   final TextInputType? keyboardType;
+  final bool secret;
   final bool Function(String) valid;
 
   @override
@@ -39,14 +41,16 @@ class _TextInputDialogState extends State<TextInputDialog> {
     super.dispose();
   }
 
+  String get _value => widget.secret ? controller.text : controller.text.trim();
+
   void _submit() {
-    final value = controller.text.trim();
+    final value = _value;
     if (widget.valid(value)) Navigator.of(context).pop(value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final valid = widget.valid(controller.text.trim());
+    final valid = widget.valid(_value);
     return AnimatedPadding(
       duration: const Duration(milliseconds: 150),
       curve: Curves.easeOutCubic,
@@ -75,6 +79,7 @@ class _TextInputDialogState extends State<TextInputDialog> {
                   hintText: widget.hint,
                   autofocus: true,
                   keyboardType: widget.keyboardType,
+                  obscureText: widget.secret,
                   inlineLabel: false,
                   outerPadding: EdgeInsets.zero,
                   onChanged: (_) => setState(() {}),

@@ -101,6 +101,7 @@ class DioHttpClient extends http.BaseClient {
     this.logMode = HttpLogMode.standard,
     this.onRequestDispatched,
     HttpClientAdapter? adapter,
+    SecurityContext? Function()? securityContext,
   }) : _cancelToken = cancelToken ?? CancelToken(),
        _options = BaseOptions(
          connectTimeout: timeout,
@@ -112,7 +113,8 @@ class DioHttpClient extends http.BaseClient {
         adapter ??
         IOHttpClientAdapter(
           createHttpClient: () {
-            final client = HttpClient();
+            final context = securityContext?.call();
+            final client = HttpClient(context: context);
             client.connectionTimeout = null;
             client.idleTimeout = const Duration(days: 3650);
             if (_proxy?.isValid == true) {
@@ -123,7 +125,7 @@ class DioHttpClient extends http.BaseClient {
                   proxyAddrFuture ??= _resolveProxyAddress(p.host);
                   final proxyAddr = await proxyAddrFuture;
                   if (proxyAddr == null) {
-                    return _directConnection(uri, null);
+                    return _directConnection(uri, context);
                   }
 
                   final proxies = <socks.ProxySettings>[
@@ -144,7 +146,10 @@ class DioHttpClient extends http.BaseClient {
                   if (uri.scheme == 'https') {
                     final Future<SecureSocket> secureSocket;
                     return ConnectionTask.fromSocket(
-                      secureSocket = (await socket).secure(uri.host),
+                      secureSocket = (await socket).secure(
+                        uri.host,
+                        context: context,
+                      ),
                       () async => (await secureSocket).close(),
                     );
                   }

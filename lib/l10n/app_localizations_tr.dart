@@ -8322,6 +8322,71 @@ class AppLocalizationsTr extends AppLocalizations {
   String get settingsPageNetworkProxy => 'Ağ Proxy\'si';
 
   @override
+  String get settingsPageClientCertificates => 'İstemci Sertifikaları';
+
+  @override
+  String get clientCertificatesDescription =>
+      'Bir sertifika ve özel anahtarını içeren PKCS#12 (.p12, .pfx) veya PEM dosyasını içe aktarın, ardından bir sağlayıcının ağ ayarlarında veya bir MCP sunucusunda seçin. Sistem ayarlarında yüklü sertifikalar Kelivo tarafından kullanılamaz.';
+
+  @override
+  String get clientCertificatesEmpty =>
+      'İçe aktarılmış istemci sertifikası yok';
+
+  @override
+  String get clientCertificatesImport => 'Sertifika İçe Aktar';
+
+  @override
+  String get clientCertificatesRename => 'Yeniden Adlandır';
+
+  @override
+  String get clientCertificatesDelete => 'Sil';
+
+  @override
+  String get clientCertificatesCancel => 'İptal';
+
+  @override
+  String get clientCertificatesSave => 'Kaydet';
+
+  @override
+  String get clientCertificatesDeleteTitle => 'Sertifikayı Sil';
+
+  @override
+  String clientCertificatesDeleteMessage(String name) {
+    return '\"$name\" kullanan sağlayıcılar ve MCP sunucuları istemci sertifikası olmadan bağlanacak.';
+  }
+
+  @override
+  String get clientCertificatesPasswordTitle => 'Sertifika Parolası';
+
+  @override
+  String get clientCertificatesPasswordHint => 'Parola';
+
+  @override
+  String get clientCertificatesPasswordSubmit => 'Kilidi Aç';
+
+  @override
+  String get clientCertificatesWrongPassword =>
+      'Parola yanlış veya dosya özel anahtarıyla birlikte bir sertifika içermiyor';
+
+  @override
+  String get clientCertificatesReadFailed => 'Sertifika dosyası okunamadı';
+
+  @override
+  String get clientCertificatesNameTitle => 'Sertifika Adı';
+
+  @override
+  String get clientCertificatesNameHint => 'Ad';
+
+  @override
+  String get clientCertificateFieldLabel => 'İstemci Sertifikası';
+
+  @override
+  String get clientCertificateNone => 'Yok';
+
+  @override
+  String get clientCertificateMissing => 'Sertifika bulunamadı';
+
+  @override
   String get networkProxyEnableLabel => 'Proxy\'yi Etkinleştir';
 
   @override

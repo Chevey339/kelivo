@@ -144,6 +144,7 @@ class Lucide {
   static const IconData Zap = lucide.LucideIcons.zap;
   static const IconData botMessageSquare = lucide.LucideIcons.botMessageSquare;
   static const IconData KeyRound = lucide.LucideIcons.keyRound;
+  static const IconData FileKey = lucide.LucideIcons.fileKey;
   static const IconData Shuffle = lucide.LucideIcons.shuffle;
   static const IconData HeartPulse = lucide.LucideIcons.heartPulse;
   static const IconData Sun = lucide.LucideIcons.sun;
