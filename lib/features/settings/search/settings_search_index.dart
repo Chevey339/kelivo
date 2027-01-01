@@ -954,6 +954,13 @@ class SettingsSearchIndex {
     }
     if (!desktop) {
       add(
+        'displaySettingsPagePreviewTopicOnLongPressTitle',
+        SettingsSearchDestination.behavior,
+        (l) => l.displaySettingsPagePreviewTopicOnLongPressTitle,
+      );
+    }
+    if (!desktop) {
+      add(
         'displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle',
         SettingsSearchDestination.behavior,
         (l) =>

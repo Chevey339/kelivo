@@ -6376,6 +6376,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep sidebar open when selecting topic';
 
   @override
+  String get displaySettingsPagePreviewTopicOnLongPressTitle =>
+      'Show preview when long-pressing topic';
+
+  @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       'Don\'t collapse assistant list when closing sidebar';
 

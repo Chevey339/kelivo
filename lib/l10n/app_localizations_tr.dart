@@ -6430,6 +6430,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Konu seçerken kenar çubuğunu açık tut';
 
   @override
+  String get displaySettingsPagePreviewTopicOnLongPressTitle =>
+      'Konuya uzun basınca önizleme göster';
+
+  @override
   String get displaySettingsPageKeepAssistantListExpandedOnSidebarCloseTitle =>
       'Kenar çubuğu kapanırken asistan listesini daraltma';
 

@@ -59,7 +59,7 @@ Future<void> showMobileActionSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (ctx) => _MobileActionSheet(title: title, items: items),
+    builder: (ctx) => ActionSheetBody(title: title, items: items),
   );
 }
 
@@ -95,8 +95,9 @@ Future<void> showAdaptiveActionMenu(
   return showMobileActionSheet(context, title: title, items: items);
 }
 
-class _MobileActionSheet extends StatelessWidget {
-  const _MobileActionSheet({this.title, required this.items});
+/// The handle and rows of [showMobileActionSheet], without its surface.
+class ActionSheetBody extends StatelessWidget {
+  const ActionSheetBody({super.key, this.title, required this.items});
 
   final String? title;
   final List<ActionSheetItem> items;
