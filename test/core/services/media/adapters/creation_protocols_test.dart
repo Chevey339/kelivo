@@ -667,6 +667,119 @@ void main() {
   );
 
   test(
+    'ImagineArt submits image and video jobs and polls generation status (mocked)',
+    () async {
+      final cfg = ProviderConfig.defaultsFor(
+        'ImagineArt',
+      ).copyWith(enabled: true);
+      expect(cfg.baseUrl, 'https://api.imagine.art/v1');
+      expect(cfg.models, containsAll(['imagineart-2.0', 'happy-wan']));
+      expect(
+        ModelSpecResolver.instance.spec(cfg, 'imagineart-2.0').type,
+        ModelType.image,
+      );
+      expect(
+        ModelSpecResolver.instance.spec(cfg, 'happy-wan').type,
+        ModelType.video,
+      );
+      expect(resolveMediaModel(cfg, 'happy-wan', MediaMode.video), isNotNull);
+      expect(resolveMediaModel(cfg, 'happy-wan', MediaMode.image), isNull);
+
+      final paths = <String>[];
+      var polls = 0;
+      final image = output(
+        await generate(
+          cfg,
+          const MediaRequest(
+            modelId: 'imagineart-2.0',
+            mode: MediaMode.image,
+            prompt: 'Shift the light to the left',
+            aspectRatio: '16:9',
+          ),
+          (req) async {
+            paths.add('${req.method} ${req.url.path}');
+            expect(req.headers['authorization'], 'Bearer fixture-key');
+            if (req.method == 'POST') {
+              final body = jsonDecode(req.body);
+              expect(body['model'], 'imagineart-2.0');
+              expect(body['input'], {
+                'prompt': 'Shift the light to the left',
+                'aspect_ratio': '16:9',
+              });
+              return videoJson({
+                'status': 'success',
+                'data': {'id': 'g1', 'status': 'pending'},
+              });
+            }
+            polls++;
+            return videoJson({
+              'status': 'success',
+              'data': polls == 1
+                  ? {'id': 'g1', 'status': 'processing'}
+                  : {
+                      'id': 'g1',
+                      'status': 'completed',
+                      'images': [
+                        {'url': 'https://cdn.example/frame.webp'},
+                      ],
+                    },
+            });
+          },
+        ),
+      );
+      expect(paths, [
+        'POST /v1/image/generate',
+        'GET /v1/generations/g1/status',
+        'GET /v1/generations/g1/status',
+      ]);
+      expect(image.mime, 'image/webp');
+      expect(image.downloadHeaders, isEmpty);
+
+      final video = output(
+        await generate(cfg, videoRequest('happy-wan', seconds: 5), (
+          req,
+        ) async {
+          if (req.method == 'POST') {
+            expect(req.url.path, '/v1/video/generate');
+            final body = jsonDecode(req.body);
+            expect(body['model'], 'happy-wan');
+            expect(body['input']['duration'], 5);
+            expect(body['input']['resolution'], '720P');
+            expect(body['input']['aspect_ratio'], '16:9');
+            return videoJson({
+              'status': 'success',
+              'data': {'id': 'g2', 'status': 'queued'},
+            });
+          }
+          expect(req.url.path, '/v1/generations/g2/status');
+          return videoJson({
+            'status': 'success',
+            'data': {
+              'id': 'g2',
+              'status': 'completed',
+              'videos': [
+                {'url': 'https://cdn.example/clip.mp4'},
+              ],
+            },
+          });
+        }),
+      );
+      expect(video.mime, 'video/mp4');
+      expect(video.durationMs, 5000);
+
+      await expectLater(
+        generate(cfg, imageRequest('imagineart-2.0'), (req) async {
+          return videoJson({
+            'status': 'success',
+            'data': {'id': 'g3', 'status': 'failed', 'message': 'nope'},
+          });
+        }),
+        throwsA(isA<MediaFailure>()),
+      );
+    },
+  );
+
+  test(
     'New API unwraps task DTOs and retrieves private results on the original gateway',
     () async {
       const id = 'cogvideox-3';
