@@ -40,6 +40,46 @@ void main() {
     );
   });
 
+  test(
+    'invalid conversation header cannot erase providers after merge and reload',
+    () async {
+      final service = BusinessRestoreService(repository);
+      Map<String, Object?> backup(String id, Object header) => {
+        'provider_configs_v1': jsonEncode({
+          id: {
+            ...ProviderConfig.defaultsFor(id).toJson(),
+            'name': 'Saved $id',
+            'conversationIdHeader': header,
+          },
+        }),
+        'providers_order_v1': [id],
+      };
+      await service.overwrite(backup('local', 'x-local'));
+      final before = await service.exportSettings();
+      await expectLater(
+        service.merge(backup('incoming', 123)),
+        throwsFormatException,
+      );
+      expect(await service.exportSettings(), before);
+      for (final valid in [false, true]) {
+        if (valid) await service.merge(backup('incoming', 'session_id'));
+        final settings = SettingsProvider(BusinessPreferences(repository));
+        await settings.loaded;
+        expect(
+          settings.getProviderConfig('local').conversationIdHeader,
+          'x-local',
+        );
+        if (valid) {
+          expect(
+            settings.getProviderConfig('incoming').conversationIdHeader,
+            'session_id',
+          );
+        }
+        settings.dispose();
+      }
+    },
+  );
+
   tearDown(() async {
     await database.close();
   });

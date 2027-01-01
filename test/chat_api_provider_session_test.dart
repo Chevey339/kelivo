@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:Kelivo/core/models/auto_retry_options.dart';
 import 'package:Kelivo/core/providers/model_provider.dart';
 import 'package:Kelivo/core/providers/settings_provider.dart';
+import 'package:Kelivo/core/services/api/chat_api_helpers.dart'
+    show customHeaders;
 import 'package:Kelivo/core/services/api/chat_api_service.dart';
 import 'package:Kelivo/core/services/api/provider_request_headers.dart';
 import 'package:Kelivo/core/services/api/stream/stream_chunk.dart';
@@ -90,8 +92,9 @@ const _reply = {
 };
 
 Future<List<({String path, HttpHeaders headers})>> _captureRequests(
-  Future<void> Function() send,
-) async {
+  Future<void> Function() send, {
+  bool requireSession = false,
+}) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   addTearDown(() => server.close(force: true));
   final requests = <({String path, HttpHeaders headers})>[];
@@ -99,6 +102,9 @@ Future<List<({String path, HttpHeaders headers})>> _captureRequests(
     requests.add((path: request.uri.path, headers: request.headers));
     await request.drain<void>();
     request.response.headers.contentType = ContentType.json;
+    if (requireSession && (request.headers.value('session_id') ?? '').isEmpty) {
+      request.response.statusCode = 400;
+    }
     request.response.write(jsonEncode(_reply));
     await request.response.close();
   });
@@ -110,6 +116,137 @@ Future<List<({String path, HttpHeaders headers})>> _captureRequests(
 }
 
 void main() {
+  test('provider session name wins over stale model and assistant headers', () {
+    final cfg = ProviderConfig.fromJson(
+      _config(baseUrl: 'https://example.com/v1')
+          .copyWith(
+            conversationIdHeader: 'CommandCode-Session-Id',
+            modelOverrides: {
+              'm': {
+                'headers': [
+                  {'name': 'commandcode-session-id', 'value': 'stale'},
+                ],
+              },
+            },
+          )
+          .toJson(),
+    );
+    for (final id in ['one', 'two']) {
+      final extra = providerSessionHeaders(
+        cfg,
+        conversationId: id,
+        extraHeaders: const {'x-conversation-id': 'old', 'X-Test': 'keep'},
+      );
+      expect(customHeaders(cfg, 'm', assistantHeaders: extra), {
+        'X-Test': 'keep',
+        'CommandCode-Session-Id': id,
+      });
+    }
+    expect(providerSessionHeaders(cfg), isNull);
+    expect(
+      cfg.copyWith(conversationIdHeader: '').conversationIdHeader,
+      isEmpty,
+    );
+  });
+
+  test('imported IDs retain significant whitespace in the stable mapping', () {
+    final cfg = _config(
+      baseUrl: 'https://example.com/v1',
+    ).copyWith(conversationIdHeader: 'session_id');
+    String mapped(String id) =>
+        providerSessionHeaders(cfg, conversationId: id)!['X-Conversation-Id']!;
+    for (final id in ['chat-a', '中文']) {
+      expect(mapped('$id '), isNot(mapped(id)));
+      expect(mapped('$id '), mapped('$id '));
+      expect(mapped('$id '), hasLength(36));
+    }
+  });
+
+  test(
+    'text connection probes satisfy a mandatory session header gateway',
+    () async {
+      SharedPreferences.setMockInitialValues({});
+      final requests = await _captureRequests(() async {
+        for (final route in [
+          (kind: ProviderKind.openai, responses: false),
+          (kind: ProviderKind.openai, responses: true),
+          (kind: ProviderKind.claude, responses: false),
+        ]) {
+          final cfg =
+              _config(
+                baseUrl: 'https://example.com/v1',
+                kind: route.kind,
+                responses: route.responses,
+              ).copyWith(
+                conversationIdHeader: 'session_id',
+                customHeaders: [
+                  {'name': 'SESSION_ID', 'value': 'fixed'},
+                ],
+                modelOverrides: {
+                  'test-model': {
+                    'headers': [
+                      {'name': 'Session_Id', 'value': 'stale'},
+                    ],
+                  },
+                },
+              );
+          for (var i = 0; i < 2; i++) {
+            await ProviderManager.testConnection(cfg, 'test-model');
+          }
+        }
+      }, requireSession: true);
+      final ids = requests.map((r) => r.headers.value('session_id')).toSet();
+      expect(ids, hasLength(6));
+      expect(ids, everyElement(hasLength(36)));
+    },
+  );
+
+  test('invalid or reserved names leave the standard header intact', () {
+    for (final name in ['Authorization', 'Host', 'bad name', 'x\r\nInjected']) {
+      final cfg = _config(
+        baseUrl: _openCode,
+      ).copyWith(conversationIdHeader: name);
+      expect(
+        customHeaders(
+          cfg,
+          'm',
+          assistantHeaders: const {'X-Conversation-Id': 'chat'},
+        ),
+        {'X-Conversation-Id': 'chat'},
+      );
+    }
+  });
+
+  test('custom conversation headers coexist with official sessions', () async {
+    final requests = await _captureRequests(() async {
+      for (final url in ['https://example.com/v1', _openCode, _commandCode]) {
+        final config = _config(baseUrl: url).copyWith(
+          conversationIdHeader: 'X-Session-Id',
+          customHeaders: [
+            {'name': 'x-session-id', 'value': 'stale'},
+          ],
+        );
+        await ChatApiService.generateText(
+          config: config,
+          modelId: 'test-model',
+          prompt: 'hello',
+          conversationId: url == _commandCode ? '对话' : 'chat-a',
+        );
+      }
+    });
+    expect(requests, hasLength(3));
+    for (final request in requests) {
+      expect(request.headers.value('X-Conversation-Id'), isNull);
+    }
+    expect(requests.first.headers.value('X-Session-Id'), 'chat-a');
+    expect(requests.first.headers.value(_commandHeader), isNull);
+    expect(requests[1].headers.value('x-opencode-session'), 'chat-a');
+    expect(requests[1].headers.value('X-Session-Id'), 'chat-a');
+    final session = requests.last.headers.value(_commandHeader);
+    expect(session, isNotNull);
+    expect(requests.last.headers.value('X-Session-Id'), session);
+  });
+
   test('OpenCode session header is limited to the official host', () {
     for (final host in [
       'example.com',

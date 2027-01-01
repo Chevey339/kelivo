@@ -1,3 +1,4 @@
+import 'package:uuid/uuid.dart';
 import 'package:dio/dio.dart' show CancelToken;
 import '../utils/provider_url.dart';
 import '../services/auth/provider_oauth_service.dart';
@@ -10,7 +11,8 @@ import 'settings_provider.dart';
 import '../services/network/provider_http_client.dart';
 import '../services/api_key_manager.dart';
 import '../services/api/provider_request_headers.dart';
-import '../services/api/chat_api_helpers.dart' show throwIfInBandStreamError;
+import '../services/api/chat_api_helpers.dart'
+    show customHeaders, throwIfInBandStreamError;
 import '../services/api/stream/sse_framing.dart';
 import '../services/model_override_payload_parser.dart';
 import '../services/custom_request_merger.dart';
@@ -435,6 +437,16 @@ class ProviderManager {
     ProviderConfig cfg,
     String modelId,
   ) {
+    if (isConversationHeaderName(cfg.conversationIdHeader)) {
+      return customHeaders(
+        cfg,
+        modelId,
+        assistantHeaders: providerSessionHeaders(
+          cfg,
+          conversationId: const Uuid().v4(),
+        ),
+      );
+    }
     final ov = _modelOverride(cfg, modelId);
     return CustomRequestMerger.mergeHeaders(
       providerAutomatic: providerDefaultHeaders(cfg),
@@ -616,7 +628,8 @@ class ProviderManager {
         final headers = <String, String>{
           'Authorization': 'Bearer $apiKey',
           'Content-Type': 'application/json',
-          ...?providerSessionHeaders(cfg),
+          if (!isConversationHeaderName(cfg.conversationIdHeader))
+            ...?providerSessionHeaders(cfg),
         };
         headers.addAll(_customHeaders(cfg, modelId));
         final res = await client.post(

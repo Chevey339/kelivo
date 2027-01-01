@@ -680,6 +680,7 @@ final class BusinessSettingsRouter {
             'oauthProvider',
             'oauthModelsSyncedAt',
             'oauthModelsClientVersion',
+            'conversationIdHeader',
             'baseUrl',
             'chatPath',
             'location',
