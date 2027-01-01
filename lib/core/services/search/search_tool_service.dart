@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:uuid/uuid.dart';
 import 'search_service.dart';
 import '../../providers/settings_provider.dart';
+import 'providers/keenable_search_service.dart';
 
 class SearchToolService {
   static const String toolName = 'search_web';
@@ -48,7 +49,22 @@ Cite supporting results with [cite:id] using the exact id from the tool result.'
     return u;
   }
 
-  static Map<String, dynamic> getToolDefinition() {
+  /// Added to the tool only while Keenable is the selected search service, so
+  /// the tool every other provider sees is unchanged.
+  static const String objectiveDescription =
+      'Optional. Two or three sentences of public task context the query '
+      'leaves out: what a useful page would state, which sources count, what '
+      'is already known. No personal or confidential details; never paste the '
+      'conversation. At most 1,000 characters.';
+
+  static bool usesKeenable(SettingsProvider settings) {
+    final services = settings.searchServices;
+    if (services.isEmpty) return false;
+    final index = settings.searchServiceSelected.clamp(0, services.length - 1);
+    return services[index] is KeenableOptions;
+  }
+
+  static Map<String, dynamic> getToolDefinition({bool withObjective = false}) {
     return {
       'type': 'function',
       'function': {
@@ -61,6 +77,11 @@ Cite supporting results with [cite:id] using the exact id from the tool result.'
               'type': 'string',
               'description': 'The search query to look up online',
             },
+            if (withObjective)
+              'objective': {
+                'type': 'string',
+                'description': objectiveDescription,
+              },
           },
           'required': ['query'],
         },
@@ -70,8 +91,11 @@ Cite supporting results with [cite:id] using the exact id from the tool result.'
 
   static Future<String> executeSearch(
     String query,
-    SettingsProvider settings,
-  ) async {
+    SettingsProvider settings, {
+    String? objective,
+    String? conversationId,
+    String? model,
+  }) async {
     try {
       // Get selected search service
       final services = settings.searchServices;
@@ -89,11 +113,22 @@ Cite supporting results with [cite:id] using the exact id from the tool result.'
       );
 
       // Execute search
-      final result = await service.search(
-        query: query,
-        commonOptions: settings.searchCommonOptions,
-        serviceOptions: services[selectedIndex],
-      );
+      final result = service is KeenableSearchService
+          ? await service.search(
+              query: query,
+              commonOptions: settings.searchCommonOptions,
+              serviceOptions: services[selectedIndex] as KeenableOptions,
+              objective: objective,
+              context: KeenableRequestContext.forChat(
+                conversationId: conversationId,
+                model: model,
+              ),
+            )
+          : await service.search(
+              query: query,
+              commonOptions: settings.searchCommonOptions,
+              serviceOptions: services[selectedIndex],
+            );
 
       // Add unique IDs to each result item
       final itemsWithIds = result.items.asMap().entries.map((entry) {

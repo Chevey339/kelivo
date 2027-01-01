@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../providers/settings_provider.dart';
+import 'providers/keenable_search_service.dart';
 import 'web_fetch_service.dart';
 
 /// The `fetch_url` tool offered next to `search_web`.
@@ -52,8 +53,10 @@ Response format: url, title, content, total_length, and next_start_index when mo
 
   static Future<String> executeFetch(
     Map<String, dynamic> args,
-    SettingsProvider settings,
-  ) async {
+    SettingsProvider settings, {
+    String? conversationId,
+    String? model,
+  }) async {
     final url = (args['url'] ?? '').toString().trim();
     final startRaw = args['start_index'];
     final start = startRaw is num ? startRaw.toInt() : 0;
@@ -73,6 +76,10 @@ Response format: url, title, content, total_length, and next_start_index when mo
         source,
         url,
         commonOptions: settings.searchCommonOptions,
+        keenableContext: KeenableRequestContext.forChat(
+          conversationId: conversationId,
+          model: model,
+        ),
       );
       return jsonEncode(window(page.url, page.title, page.content, start));
     } catch (e) {
