@@ -20403,6 +20403,35 @@ class AppLocalizationsZh extends AppLocalizations {
   String get chatArchiveOpenHint => '此对话已归档，请先在设置里的「已归档对话」中恢复。';
 
   @override
+  String get todoLocalToolTitle => '任务清单';
+  @override
+  String get todoLocalToolHelp => '多步任务时由模型维护待办清单，输入框上方显示进度。';
+  @override
+  String get todoPromptSettings => '任务清单提示词';
+  @override
+  String get todoPromptDialogTitle => '任务清单提示词';
+  @override
+  String get todoPromptDialogHint => '留空使用默认提示词；支持纯文本与 Markdown。';
+  @override
+  String get todoPromptDialogPlaceholder => '输入任务清单提示词…';
+  @override
+  String get todoPromptReset => '恢复默认';
+  @override
+  String get todoPromptCancel => '取消';
+  @override
+  String get todoPromptSave => '保存';
+  @override
+  String get todoCapsuleUntitled => '任务清单';
+  @override
+  String get todoCapsuleWaiting => '等待开始';
+  @override
+  String get todoCapsuleCancel => '取消清单';
+  @override
+  String get todoDoneCardTitle => '已完成清单';
+  @override
+  String get todoItemUnit => '项';
+
+  @override
   String get modelApiProtocol => '接口协议';
 
   @override
@@ -40926,6 +40955,35 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get chatArchiveOpenHint => '此对话已归档，请先在设置里的「已归档对话」中恢复。';
+
+  @override
+  String get todoLocalToolTitle => '任务清单';
+  @override
+  String get todoLocalToolHelp => '多步任务时由模型维护待办清单，输入框上方显示进度。';
+  @override
+  String get todoPromptSettings => '任务清单提示词';
+  @override
+  String get todoPromptDialogTitle => '任务清单提示词';
+  @override
+  String get todoPromptDialogHint => '留空使用默认提示词；支持纯文本与 Markdown。';
+  @override
+  String get todoPromptDialogPlaceholder => '输入任务清单提示词…';
+  @override
+  String get todoPromptReset => '恢复默认';
+  @override
+  String get todoPromptCancel => '取消';
+  @override
+  String get todoPromptSave => '保存';
+  @override
+  String get todoCapsuleUntitled => '任务清单';
+  @override
+  String get todoCapsuleWaiting => '等待开始';
+  @override
+  String get todoCapsuleCancel => '取消清单';
+  @override
+  String get todoDoneCardTitle => '已完成清单';
+  @override
+  String get todoItemUnit => '项';
 
   @override
   String get modelApiProtocol => '接口协议';
@@ -61602,6 +61660,35 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get chatArchiveOpenHint => '請先在設定 →「已封存對話」中還原此對話，才能開啟。';
+
+  @override
+  String get todoLocalToolTitle => '任務清單';
+  @override
+  String get todoLocalToolHelp => '多步任務時由模型維護待辦清單，輸入框上方顯示進度。';
+  @override
+  String get todoPromptSettings => '任務清單提示詞';
+  @override
+  String get todoPromptDialogTitle => '任務清單提示詞';
+  @override
+  String get todoPromptDialogHint => '留空使用預設提示詞；支援純文字與 Markdown。';
+  @override
+  String get todoPromptDialogPlaceholder => '輸入任務清單提示詞…';
+  @override
+  String get todoPromptReset => '恢復預設';
+  @override
+  String get todoPromptCancel => '取消';
+  @override
+  String get todoPromptSave => '儲存';
+  @override
+  String get todoCapsuleUntitled => '任務清單';
+  @override
+  String get todoCapsuleWaiting => '等待開始';
+  @override
+  String get todoCapsuleCancel => '取消清單';
+  @override
+  String get todoDoneCardTitle => '已完成清單';
+  @override
+  String get todoItemUnit => '項';
 
   @override
   String get modelApiProtocol => 'API 協定';

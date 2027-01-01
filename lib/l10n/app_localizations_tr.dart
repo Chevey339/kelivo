@@ -22055,4 +22055,35 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get keyGroupKeep => 'Birlikte tut';
+
+  @override
+  String get todoLocalToolTitle => 'Görev listesi';
+  @override
+  String get todoLocalToolHelp =>
+      'Model çok adımlı işlerde görev listesi tutar ve ilerlemeyi giriş kutusunun üzerinde gösterir.';
+  @override
+  String get todoPromptSettings => 'Görev listesi istemi';
+  @override
+  String get todoPromptDialogTitle => 'Görev listesi istemi';
+  @override
+  String get todoPromptDialogHint =>
+      'Varsayılan istemi kullanmak için boş bırakın. Düz metin ve Markdown desteklenir.';
+  @override
+  String get todoPromptDialogPlaceholder => 'Görev listesi istemini girin…';
+  @override
+  String get todoPromptReset => 'Varsayılana sıfırla';
+  @override
+  String get todoPromptCancel => 'İptal';
+  @override
+  String get todoPromptSave => 'Kaydet';
+  @override
+  String get todoCapsuleUntitled => 'Görev listesi';
+  @override
+  String get todoCapsuleWaiting => 'Bekliyor';
+  @override
+  String get todoCapsuleCancel => 'Listeyi iptal et';
+  @override
+  String get todoDoneCardTitle => 'Tamamlanan liste';
+  @override
+  String get todoItemUnit => 'öğe';
 }

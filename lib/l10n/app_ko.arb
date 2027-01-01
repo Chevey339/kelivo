@@ -6247,5 +6247,19 @@
   "keyGroupSplitTitle": "이 키를 {count}개 그룹으로 나눌까요?",
   "keyGroupSplitHint": "{group}의 키가 서로 다른 모델 목록을 반환했습니다. 함께 순환하면 오류가 발생할 수 있습니다. 기존 모델은 첫 번째로 일치하는 그룹으로 이동합니다.",
   "keyGroupSplit": "키 나누기",
-  "keyGroupKeep": "함께 유지"
+  "keyGroupKeep": "함께 유지",
+  "todoLocalToolTitle": "작업 목록",
+  "todoLocalToolHelp": "여러 단계 작업에서 모델이 할 일 목록을 유지하고 입력창 위에 진행 상황을 표시합니다.",
+  "todoPromptSettings": "작업 목록 프롬프트",
+  "todoPromptDialogTitle": "작업 목록 프롬프트",
+  "todoPromptDialogHint": "비워 두면 기본 프롬프트를 사용합니다. 일반 텍스트와 Markdown을 지원합니다.",
+  "todoPromptDialogPlaceholder": "작업 목록 프롬프트 입력…",
+  "todoPromptReset": "기본값으로 재설정",
+  "todoPromptCancel": "취소",
+  "todoPromptSave": "저장",
+  "todoCapsuleUntitled": "작업 목록",
+  "todoCapsuleWaiting": "시작 대기",
+  "todoCapsuleCancel": "목록 취소",
+  "todoDoneCardTitle": "완료된 목록",
+  "todoItemUnit": "개 항목"
 }

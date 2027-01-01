@@ -31,6 +31,7 @@ import '../../../theme/design_tokens.dart';
 import 'chat_input_bar.dart';
 import 'model_icon.dart';
 import '../../chat/widgets/context_operations_panel.dart';
+import '../../chat/widgets/todo_capsule.dart';
 
 /// Callback for checking if a model supports tool calling.
 typedef IsToolModelCallback = bool Function(String providerKey, String modelId);
@@ -338,6 +339,8 @@ class ChatInputSection extends StatelessWidget {
               onTap: () => WorkspaceNavigation.openEnvironmentPage(context),
             ),
           ),
+        if (a?.todoEnabled == true)
+          TodoCapsule(conversationId: conversationId),
         Flexible(child: bar),
       ],
     );

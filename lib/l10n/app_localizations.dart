@@ -37421,6 +37421,77 @@ abstract class AppLocalizations {
   /// **'Restore this chat in Settings → Archived chats to open it.'**
   String get chatArchiveOpenHint;
 
+  /// Assistant local tool name and chat tools menu label for todo_write.
+  ///
+  /// In en, this message translates to:
+  /// **'Task list'**
+  String get todoLocalToolTitle;
+  /// Assistant local tools tab subtitle for the todo_write task list switch.
+  ///
+  /// In en, this message translates to:
+  /// **'The model keeps a task checklist for multi-step work and shows progress above the input box.'**
+  String get todoLocalToolHelp;
+  /// Tooltip and settings label for editing the task list prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Task list prompt'**
+  String get todoPromptSettings;
+  /// Title of the dialog that edits the task list prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Task list prompt'**
+  String get todoPromptDialogTitle;
+  /// Hint in the task list prompt editor dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave empty to use the default prompt. Plain text and Markdown are supported.'**
+  String get todoPromptDialogHint;
+  /// Placeholder for the task list prompt text field.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the task list prompt…'**
+  String get todoPromptDialogPlaceholder;
+  /// Button that clears the custom task list prompt and restores the default.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset to default'**
+  String get todoPromptReset;
+  /// Cancel button in the task list prompt dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get todoPromptCancel;
+  /// Save button in the task list prompt dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get todoPromptSave;
+  /// Fallback title for a task list without a title.
+  ///
+  /// In en, this message translates to:
+  /// **'Task list'**
+  String get todoCapsuleUntitled;
+  /// Prefix shown in the task list capsule when no item is in progress yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting'**
+  String get todoCapsuleWaiting;
+  /// Button that cancels the current task list.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel list'**
+  String get todoCapsuleCancel;
+  /// Title of the completed task list card in the chat timeline.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed list'**
+  String get todoDoneCardTitle;
+  /// Unit label for the number of items in a task list.
+  ///
+  /// In en, this message translates to:
+  /// **'items'**
+  String get todoItemUnit;
+
   /// Basic model settings and the provider bulk edit action. Wire format for chat requests.
   ///
   /// In en, this message translates to:

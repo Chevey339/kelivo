@@ -6247,5 +6247,19 @@
   "keyGroupSplitTitle": "11ecadfdd0a7815643747751c045895bcc228409f47c109f0977de5ef3015d82",
   "keyGroupSplitHint": "d3336dd62ec3ee76f598f29b2277abd0a163dcae43024f29fa1f9599b3d8afb3",
   "keyGroupSplit": "fa5ea8185bcefbbc61673520a79b3357c80b27c0a841fb5df74f2015343366d2",
-  "keyGroupKeep": "cd286aa5844948062aff76c35fdc138a48e16f8a437b8ef80b1699025c573333"
+  "keyGroupKeep": "cd286aa5844948062aff76c35fdc138a48e16f8a437b8ef80b1699025c573333",
+  "todoLocalToolTitle": "a4c7823e7e7f0396cc2cb87897043fa5495b64e87acdd4f14557b360f89597f0",
+  "todoLocalToolHelp": "904ca122d60cf5cc2ccd5b744fc1791aded7184a8359996fa9ee06544f88c0ac",
+  "todoPromptSettings": "b0e7105bb957e791c40e47de776bbe0777762bc02fa7f1472a05ea0094125c1f",
+  "todoPromptDialogTitle": "4925ad23abc12278cfae3bdfab4062dae0fec21cc41841c61ac128a8e6e9775d",
+  "todoPromptDialogHint": "e15b5caade72009ee58b1fa005e6522b334e7b19c00f1b15a8bb21e8039178c7",
+  "todoPromptDialogPlaceholder": "0b98e463e2214284498d15df2596eab6dcaecf29bb66f50af7ce99d831f66a07",
+  "todoPromptReset": "ff434828ca0cfd3840ea47b342220bb4fa1f3b823fbe3ada0e038c08a272635f",
+  "todoPromptCancel": "f9ce668d21cb47a9dd942174085b677538f63b3f1f230308d128c35a3d92cb3e",
+  "todoPromptSave": "6a42e5f77416aba0e893cc39e8ddad320828fa888d8b8fd7226b8bb9b43a7f9b",
+  "todoCapsuleUntitled": "128883667885f6ff376f1a25fe5981d0bb9635359ef0ca52e59cdbdccb7b2adb",
+  "todoCapsuleWaiting": "b68117b51dac96789941312a9169bce6ae85b64ec23897d6ce7039b0e4775b8d",
+  "todoCapsuleCancel": "c1f7d1e5d52de7ee9e9f0c3a7760d9c1bc7912c41b9cada81953e3823fa8ba93",
+  "todoDoneCardTitle": "9f1902a3c10c2337664be1367b1946466533dcf3935d23f79a9a22a946549d34",
+  "todoItemUnit": "0304ff443328b03ccb34c720051323ceb5f1b1179919e0990b2a8a7c05a006a1"
 }

@@ -6247,5 +6247,19 @@
   "keyGroupSplitTitle": "這些 Key 要分成 {count} 組嗎？",
   "keyGroupSplitHint": "「{group}」裡的 Key 能用的模型不一樣，混在一起輪換可能時好時壞。分開後，已新增的模型會歸到第一個符合的分組。",
   "keyGroupSplit": "分開",
-  "keyGroupKeep": "先不分"
+  "keyGroupKeep": "先不分",
+  "todoLocalToolTitle": "任務清單",
+  "todoLocalToolHelp": "多步任務時由模型維護待辦清單，輸入框上方顯示進度。",
+  "todoPromptSettings": "任務清單提示詞",
+  "todoPromptDialogTitle": "任務清單提示詞",
+  "todoPromptDialogHint": "留空使用預設提示詞；支援純文字與 Markdown。",
+  "todoPromptDialogPlaceholder": "輸入任務清單提示詞…",
+  "todoPromptReset": "恢復預設",
+  "todoPromptCancel": "取消",
+  "todoPromptSave": "儲存",
+  "todoCapsuleUntitled": "任務清單",
+  "todoCapsuleWaiting": "等待開始",
+  "todoCapsuleCancel": "取消清單",
+  "todoDoneCardTitle": "已完成清單",
+  "todoItemUnit": "項"
 }

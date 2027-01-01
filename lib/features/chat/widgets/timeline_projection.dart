@@ -1310,6 +1310,7 @@ List<TimelineProjectedStep> _filteredThinkingSteps(
               loading: step.tool!.loading,
               showToolCards: showToolCards,
               pendingApproval: isPendingApproval(step.tool!),
+              todoDone: step.tool!.metadata?['todoDone'] != null,
             ))
         step,
   ];

@@ -21931,4 +21931,35 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keyGroupKeep => 'Keep together';
+
+  @override
+  String get todoLocalToolTitle => 'Task list';
+  @override
+  String get todoLocalToolHelp =>
+      'The model keeps a task checklist for multi-step work and shows progress above the input box.';
+  @override
+  String get todoPromptSettings => 'Task list prompt';
+  @override
+  String get todoPromptDialogTitle => 'Task list prompt';
+  @override
+  String get todoPromptDialogHint =>
+      'Leave empty to use the default prompt. Plain text and Markdown are supported.';
+  @override
+  String get todoPromptDialogPlaceholder => 'Enter the task list prompt…';
+  @override
+  String get todoPromptReset => 'Reset to default';
+  @override
+  String get todoPromptCancel => 'Cancel';
+  @override
+  String get todoPromptSave => 'Save';
+  @override
+  String get todoCapsuleUntitled => 'Task list';
+  @override
+  String get todoCapsuleWaiting => 'Waiting';
+  @override
+  String get todoCapsuleCancel => 'Cancel list';
+  @override
+  String get todoDoneCardTitle => 'Completed list';
+  @override
+  String get todoItemUnit => 'items';
 }

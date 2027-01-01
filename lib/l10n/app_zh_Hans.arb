@@ -7817,5 +7817,19 @@
     }
   },
   "keyGroupSplit": "分开",
-  "keyGroupKeep": "先不分"
+  "keyGroupKeep": "先不分",
+  "todoLocalToolTitle": "任务清单",
+  "todoLocalToolHelp": "多步任务时由模型维护待办清单，输入框上方显示进度。",
+  "todoPromptSettings": "任务清单提示词",
+  "todoPromptDialogTitle": "任务清单提示词",
+  "todoPromptDialogHint": "留空使用默认提示词；支持纯文本与 Markdown。",
+  "todoPromptDialogPlaceholder": "输入任务清单提示词…",
+  "todoPromptReset": "恢复默认",
+  "todoPromptCancel": "取消",
+  "todoPromptSave": "保存",
+  "todoCapsuleUntitled": "任务清单",
+  "todoCapsuleWaiting": "等待开始",
+  "todoCapsuleCancel": "取消清单",
+  "todoDoneCardTitle": "已完成清单",
+  "todoItemUnit": "项"
 }

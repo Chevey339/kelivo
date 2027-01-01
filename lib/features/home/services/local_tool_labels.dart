@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:Kelivo/icons/lucide_adapter.dart';
 import 'package:Kelivo/l10n/app_localizations.dart';
+import 'package:Kelivo/shared/widgets/todo_style.dart';
 
 import 'local_tools_service.dart';
 
@@ -54,6 +55,8 @@ IconData localToolIcon(String id) {
       return Lucide.ListPlus;
     case LocalToolNames.remindersComplete:
       return Lucide.CheckCircle;
+    case LocalToolNames.todoWrite:
+      return TodoStyle.featureIcon;
     default:
       return Lucide.Wrench;
   }
@@ -101,6 +104,8 @@ String localToolTitle(AppLocalizations l10n, String id) {
       return l10n.assistantEditLocalToolRemindersCreateTitle;
     case LocalToolNames.remindersComplete:
       return l10n.assistantEditLocalToolRemindersCompleteTitle;
+    case LocalToolNames.todoWrite:
+      return l10n.todoLocalToolTitle;
     default:
       return id;
   }

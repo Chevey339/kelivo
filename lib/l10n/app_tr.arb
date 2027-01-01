@@ -6247,5 +6247,19 @@
   "keyGroupSplitTitle": "Bu anahtarlar {count} gruba ayrılsın mı?",
   "keyGroupSplitHint": "{group} grubundaki anahtarlar farklı model listeleri döndürdü. Bunları birlikte sırayla kullanmak hatalara yol açabilir. Mevcut modeller ilk eşleşen gruba taşınır.",
   "keyGroupSplit": "Anahtarları ayır",
-  "keyGroupKeep": "Birlikte tut"
+  "keyGroupKeep": "Birlikte tut",
+  "todoLocalToolTitle": "Görev listesi",
+  "todoLocalToolHelp": "Model çok adımlı işlerde görev listesi tutar ve ilerlemeyi giriş kutusunun üzerinde gösterir.",
+  "todoPromptSettings": "Görev listesi istemi",
+  "todoPromptDialogTitle": "Görev listesi istemi",
+  "todoPromptDialogHint": "Varsayılan istemi kullanmak için boş bırakın. Düz metin ve Markdown desteklenir.",
+  "todoPromptDialogPlaceholder": "Görev listesi istemini girin…",
+  "todoPromptReset": "Varsayılana sıfırla",
+  "todoPromptCancel": "İptal",
+  "todoPromptSave": "Kaydet",
+  "todoCapsuleUntitled": "Görev listesi",
+  "todoCapsuleWaiting": "Bekliyor",
+  "todoCapsuleCancel": "Listeyi iptal et",
+  "todoDoneCardTitle": "Tamamlanan liste",
+  "todoItemUnit": "öğe"
 }

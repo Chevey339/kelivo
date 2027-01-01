@@ -26,6 +26,7 @@ class LocalToolNames {
   static const String clipboard = 'clipboard_tool';
   static const String textToSpeech = 'text_to_speech';
   static const String askUser = 'ask_user_input_v0';
+  static const String todoWrite = 'todo_write';
   static const String calculate = 'calculate';
   static const String screenTime = 'get_screen_time';
   static const String calendarQuery = 'calendar_query';
@@ -482,6 +483,8 @@ class LocalToolsService {
         return _textToSpeechDefinition;
       case LocalToolNames.askUser:
         return _askUserDefinition;
+      case LocalToolNames.todoWrite:
+        return _todoWriteDefinition;
       case LocalToolNames.calculate:
         return _calculateDefinition;
       case LocalToolNames.screenTime:
@@ -551,6 +554,9 @@ class LocalToolsService {
       } else {
         tools.add(definitionFor(id));
       }
+    }
+    if (assistant.todoEnabled) {
+      tools.add(_todoWriteDefinition);
     }
     return tools;
   }
@@ -816,6 +822,59 @@ class LocalToolsService {
           },
         },
         'required': ['questions'],
+      },
+    },
+  };
+
+  static const Map<String, dynamic> _todoWriteDefinition = {
+    'type': 'function',
+    'function': {
+      'name': LocalToolNames.todoWrite,
+      'description':
+          '创建并维护当前任务的待办清单，界面会在输入框上方以进度胶囊实时显示给用户。'
+          '适用：需要 3 步及以上的多步骤任务、计划获批后开始执行、用户一次交代了多件事。不适用：单步或琐碎的任务、纯答疑。'
+          '每次调用都传**完整**清单（整表覆盖，不是增量）；同一时刻只保留一项 in_progress；开始某项前先把它标为 in_progress，'
+          '做完立即标为 completed（别攒到最后一起勾），最后一项也在写最终回复之前勾掉，不要写完回复再补勾；'
+          '执行中发现新步骤随时补进清单，不再需要的项直接删掉。'
+          '某项受阻或失败时保持 in_progress，并新增一项写明要解决的问题，切勿谎报完成。'
+          '清单全部完成后界面会把它收成一张「已完成清单」卡；之后开始另一件事直接写新清单即可。'
+          '任务被暂停、用户转向别的事而不再进行当前清单时，传 cancel: true 取消它（无需 todos）。',
+      'parameters': {
+        'type': 'object',
+        'properties': {
+          'todos': {
+            'type': 'array',
+            'description': '完整的待办清单，按执行顺序排列。',
+            'items': {
+              'type': 'object',
+              'properties': {
+                'content': {
+                  'type': 'string',
+                  'description': '这一项要做的事：简短的祈使句（如「实现登录接口」）。',
+                },
+                'status': {
+                  'type': 'string',
+                  'enum': ['pending', 'in_progress', 'completed'],
+                  'description':
+                      'pending=待办 / in_progress=进行中（同一时刻只一项）/ completed=已完成。',
+                },
+              },
+              'required': ['content', 'status'],
+            },
+          },
+          'title': {
+            'type': 'string',
+            'description': '清单标题，概括这件事（如「实现登录功能」）。新开清单时给出，更新时可省略。',
+          },
+          'new_list': {
+            'type': 'boolean',
+            'description': '当前清单尚未完成、却要放下它另起一件新事时传 true；平常更新省略。',
+          },
+          'cancel': {
+            'type': 'boolean',
+            'description': '取消当前清单（不再进行这项任务）时传 true，此时省略 todos；平常更新省略。',
+          },
+        },
       },
     },
   };

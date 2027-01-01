@@ -6247,5 +6247,19 @@
   "keyGroupSplitTitle": "Разделить эти ключи на группы ({count})?",
   "keyGroupSplitHint": "Ключи в группе «{group}» возвращают разные списки моделей. При чередовании это может вызывать сбои. Существующие модели будут отнесены к первой подходящей группе.",
   "keyGroupSplit": "Разделить ключи",
-  "keyGroupKeep": "Оставить вместе"
+  "keyGroupKeep": "Оставить вместе",
+  "todoLocalToolTitle": "Список задач",
+  "todoLocalToolHelp": "Модель ведёт список задач для многошаговой работы и показывает прогресс над полем ввода.",
+  "todoPromptSettings": "Промпт списка задач",
+  "todoPromptDialogTitle": "Промпт списка задач",
+  "todoPromptDialogHint": "Оставьте пустым, чтобы использовать промпт по умолчанию. Поддерживаются обычный текст и Markdown.",
+  "todoPromptDialogPlaceholder": "Введите промпт списка задач…",
+  "todoPromptReset": "Сбросить по умолчанию",
+  "todoPromptCancel": "Отмена",
+  "todoPromptSave": "Сохранить",
+  "todoCapsuleUntitled": "Список задач",
+  "todoCapsuleWaiting": "Ожидание",
+  "todoCapsuleCancel": "Отменить список",
+  "todoDoneCardTitle": "Выполненный список",
+  "todoItemUnit": "пунктов"
 }

@@ -22376,4 +22376,35 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get keyGroupKeep => 'Оставить вместе';
+
+  @override
+  String get todoLocalToolTitle => 'Список задач';
+  @override
+  String get todoLocalToolHelp =>
+      'Модель ведёт список задач для многошаговой работы и показывает прогресс над полем ввода.';
+  @override
+  String get todoPromptSettings => 'Промпт списка задач';
+  @override
+  String get todoPromptDialogTitle => 'Промпт списка задач';
+  @override
+  String get todoPromptDialogHint =>
+      'Оставьте пустым, чтобы использовать промпт по умолчанию. Поддерживаются обычный текст и Markdown.';
+  @override
+  String get todoPromptDialogPlaceholder => 'Введите промпт списка задач…';
+  @override
+  String get todoPromptReset => 'Сбросить по умолчанию';
+  @override
+  String get todoPromptCancel => 'Отмена';
+  @override
+  String get todoPromptSave => 'Сохранить';
+  @override
+  String get todoCapsuleUntitled => 'Список задач';
+  @override
+  String get todoCapsuleWaiting => 'Ожидание';
+  @override
+  String get todoCapsuleCancel => 'Отменить список';
+  @override
+  String get todoDoneCardTitle => 'Выполненный список';
+  @override
+  String get todoItemUnit => 'пунктов';
 }

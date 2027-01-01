@@ -27866,7 +27866,11 @@
   "subagentGroupWorking": "{count, plural, =1{1 subtask} other{{count} subtasks}}",
   "@subagentGroupWorking": {
     "description": "Title of the delegation step while some subtasks are still running, queued or awaiting approval.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "@subagentDescription": {
     "description": "Field label for the short description that helps a parent choose a subagent."
@@ -27898,7 +27902,11 @@
   "subagentModelChoicesCount": "{count, plural, =0{None} other{{count} selected}}",
   "@subagentModelChoicesCount": {
     "description": "Value on the model picker row in delegation settings. {count} is the number of selected, available chat models for explicit overrides. Zero means overrides are disabled.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "modelSelectSheetClearSelection": "Clear",
   "@modelSelectSheetClearSelection": {
@@ -27941,7 +27949,11 @@
   "subagentFailedCount": "{count, plural, =1{1 failed} other{{count} failed}}",
   "@subagentFailedCount": {
     "description": "Status at the right of the delegation timeline header when some subtasks failed. Count is the number of failed subtasks.",
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "@subagentFailed": {
     "description": "Subtask row status after an unsuccessful model request."
@@ -28328,5 +28340,61 @@
   "keyGroupKeep": "Keep together",
   "@keyGroupKeep": {
     "description": "Decline suggested API key grouping until the keys change."
+  },
+  "todoLocalToolTitle": "Task list",
+  "@todoLocalToolTitle": {
+    "description": "Assistant local tool name and chat tools menu label for todo_write."
+  },
+  "todoLocalToolHelp": "The model keeps a task checklist for multi-step work and shows progress above the input box.",
+  "@todoLocalToolHelp": {
+    "description": "Assistant local tools tab subtitle for the todo_write task list switch."
+  },
+  "todoPromptSettings": "Task list prompt",
+  "@todoPromptSettings": {
+    "description": "Tooltip and settings label for editing the task list prompt."
+  },
+  "todoPromptDialogTitle": "Task list prompt",
+  "@todoPromptDialogTitle": {
+    "description": "Title of the dialog that edits the task list prompt."
+  },
+  "todoPromptDialogHint": "Leave empty to use the default prompt. Plain text and Markdown are supported.",
+  "@todoPromptDialogHint": {
+    "description": "Hint in the task list prompt editor dialog."
+  },
+  "todoPromptDialogPlaceholder": "Enter the task list prompt…",
+  "@todoPromptDialogPlaceholder": {
+    "description": "Placeholder for the task list prompt text field."
+  },
+  "todoPromptReset": "Reset to default",
+  "@todoPromptReset": {
+    "description": "Button that clears the custom task list prompt and restores the default."
+  },
+  "todoPromptCancel": "Cancel",
+  "@todoPromptCancel": {
+    "description": "Cancel button in the task list prompt dialog."
+  },
+  "todoPromptSave": "Save",
+  "@todoPromptSave": {
+    "description": "Save button in the task list prompt dialog."
+  },
+  "todoCapsuleUntitled": "Task list",
+  "@todoCapsuleUntitled": {
+    "description": "Fallback title for a task list without a title."
+  },
+  "todoCapsuleWaiting": "Waiting",
+  "@todoCapsuleWaiting": {
+    "description": "Prefix shown in the task list capsule when no item is in progress yet."
+  },
+  "todoCapsuleCancel": "Cancel list",
+  "@todoCapsuleCancel": {
+    "description": "Button that cancels the current task list."
+  },
+  "todoDoneCardTitle": "Completed list",
+  "@todoDoneCardTitle": {
+    "description": "Title of the completed task list card in the chat timeline."
+  },
+  "todoItemUnit": "items",
+  "@todoItemUnit": {
+    "description": "Unit label for the number of items in a task list."
   }
 }

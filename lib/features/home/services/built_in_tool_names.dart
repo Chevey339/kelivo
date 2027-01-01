@@ -15,6 +15,7 @@ abstract final class BuiltInToolNames {
     ...MemoryTools.allToolNames,
     ...MemoryTools.legacyToolNames,
     ...LocalToolNames.all,
+    LocalToolNames.todoWrite,
     ...WorkspaceToolsService.toolNames,
   };
 
